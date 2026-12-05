@@ -12,6 +12,7 @@ import {
   LaneKey,
   LaneRuntimeState,
   PricingRates,
+  ThemeMode,
 } from '@/types/arena';
 import {
   DEFAULT_DEVELOPER_PARAMS,
@@ -19,17 +20,20 @@ import {
   LANE_ORDER,
   MODEL_LANES,
 } from '@/config/models';
-import {
-  computeEstimatedCostUsd,
-  validateJsonOutput,
-} from '@/lib/pricing';
+import { computeEstimatedCostUsd, validateJsonOutput } from '@/lib/pricing';
 import {
   encodeMonoWavAttachment,
   generateSampleReceiptAttachment,
+  loadSampleFridgeAttachment,
   loadSampleVoiceClipAttachment,
   resizeImageFileToAttachment,
 } from '@/lib/media';
-import { ARENA_PRESETS, ArenaPreset } from '@/lib/presets';
+import {
+  ArenaPreset,
+  BUILDER_PRESETS,
+  DEVELOPER_PRESETS,
+  RemixChip,
+} from '@/lib/presets';
 import { ModelLaneCard } from '@/components/ModelLaneCard';
 import { DeveloperParamsDrawer } from '@/components/DeveloperParamsDrawer';
 import { VerdictPanel } from '@/components/VerdictPanel';
@@ -44,11 +48,15 @@ import {
   Info,
   Maximize2,
   Mic,
+  Moon,
   Play,
+  Sparkles,
   Square,
+  Sun,
   Trash2,
   Users,
   Volume2,
+  Wand2,
   X,
 } from 'lucide-react';
 
@@ -85,7 +93,7 @@ function createInitialLaneState(key: LaneKey): LaneRuntimeState {
 
 function createInitialLanesMap(): Record<LaneKey, LaneRuntimeState> {
   return {
-    helium: createInitialLaneState('helium'),
+    flash: createInitialLaneState('flash'),
     hydrogen: createInitialLaneState('hydrogen'),
     neon: createInitialLaneState('neon'),
     carbon: createInitialLaneState('carbon'),
@@ -94,18 +102,25 @@ function createInitialLanesMap(): Record<LaneKey, LaneRuntimeState> {
 
 export default function GeminiArenaPage() {
   const [personaMode, setPersonaMode] = useState<ArenaPersonaMode>('builders');
-  const [prompt, setPrompt] = useState<string>(ARENA_PRESETS[0].prompt);
+  const [themeMode, setThemeMode] = useState<ThemeMode>('light');
+
   const [activePreset, setActivePreset] = useState<ArenaPreset | null>(
-    ARENA_PRESETS[0]
+    BUILDER_PRESETS[0]
   );
+  const [basePrompt, setBasePrompt] = useState<string>(BUILDER_PRESETS[0].prompt);
+  const [activeRemixes, setActiveRemixes] = useState<string[]>([]);
+  const [prompt, setPrompt] = useState<string>(BUILDER_PRESETS[0].prompt);
+  const [userEditedPrompt, setUserEditedPrompt] = useState(false);
+
   const [params, setParams] = useState<DeveloperParams>({
     ...DEFAULT_DEVELOPER_PARAMS,
-    systemInstruction: ARENA_PRESETS[0].systemInstruction,
-    outputContract: ARENA_PRESETS[0].outputContract,
-    jsonSchemaText: JSON.stringify(ARENA_PRESETS[0].jsonSchema, null, 2),
+    systemInstruction: BUILDER_PRESETS[0].systemInstruction,
+    outputContract: BUILDER_PRESETS[0].outputContract,
+    jsonSchemaText: JSON.stringify(BUILDER_PRESETS[0].jsonSchema, null, 2),
   });
+
   const [pricingMap, setPricingMap] = useState<Record<LaneKey, PricingRates>>({
-    helium: { ...DEFAULT_PRICING_MAP.helium },
+    flash: { ...DEFAULT_PRICING_MAP.flash },
     hydrogen: { ...DEFAULT_PRICING_MAP.hydrogen },
     neon: { ...DEFAULT_PRICING_MAP.neon },
     carbon: { ...DEFAULT_PRICING_MAP.carbon },
@@ -135,14 +150,30 @@ export default function GeminiArenaPage() {
   const abortRef = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Load initial receipt image for Preset 1 on mount
+  // Hydrate saved theme + initial Builders fridge photo on mount
   useEffect(() => {
     try {
-      setImage(generateSampleReceiptAttachment());
+      const savedTheme = localStorage.getItem('gemini-arena-theme') as ThemeMode | null;
+      if (savedTheme === 'dark' || savedTheme === 'light') {
+        setThemeMode(savedTheme);
+      }
     } catch {
-      // SSR / non-canvas guard
+      // ignore storage errors
     }
+    loadSampleFridgeAttachment()
+      .then((att) => setImage(att))
+      .catch(() => {});
   }, []);
+
+  // Sync Tailwind .dark class on <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', themeMode === 'dark');
+    try {
+      localStorage.setItem('gemini-arena-theme', themeMode);
+    } catch {
+      // ignore
+    }
+  }, [themeMode]);
 
   // Recompute costs & SLA badges dynamically whenever pricingMap or SLA params change
   useEffect(() => {
@@ -197,9 +228,12 @@ export default function GeminiArenaPage() {
     return () => window.removeEventListener('paste', handlePaste);
   }, []);
 
-  const applyPreset = async (preset: ArenaPreset) => {
+  const applyPreset = useCallback(async (preset: ArenaPreset) => {
     setActivePreset(preset);
+    setBasePrompt(preset.prompt);
     setPrompt(preset.prompt);
+    setActiveRemixes([]);
+    setUserEditedPrompt(false);
     setParams((prev) => ({
       ...prev,
       systemInstruction: preset.systemInstruction,
@@ -211,22 +245,70 @@ export default function GeminiArenaPage() {
 
     if (preset.modalityHint === 'image') {
       setAudio(null);
-      setImage(generateSampleReceiptAttachment());
+      if (preset.sampleVariant === 'fridge') {
+        try {
+          const fridgeAtt = await loadSampleFridgeAttachment();
+          setImage(fridgeAtt);
+        } catch {
+          setImage(null);
+        }
+      } else {
+        setImage(generateSampleReceiptAttachment());
+      }
     } else if (preset.modalityHint === 'audio') {
       setImage(null);
       try {
-        const sampleVoice = await loadSampleVoiceClipAttachment();
+        const sampleVoice = await loadSampleVoiceClipAttachment(
+          preset.sampleVariant === 'weekend_voice' ? 'weekend_voice' : 'oncall_voice'
+        );
         setAudio(sampleVoice);
       } catch {
-        // user can still record live voice
+        // user can record live voice
       }
     } else {
       setImage(null);
       setAudio(null);
     }
+  }, []);
+
+  // Switch between Builders & Developers mode seamlessly
+  const handleSwitchPersona = (nextMode: ArenaPersonaMode) => {
+    if (nextMode === personaMode) return;
+    setPersonaMode(nextMode);
+    if (!isRunning && !userEditedPrompt) {
+      const defaultPreset =
+        nextMode === 'builders' ? BUILDER_PRESETS[0] : DEVELOPER_PRESETS[0];
+      applyPreset(defaultPreset);
+    }
   };
 
-  // Start live browser 16kHz mono WAV recording
+  // Toggle interactive Remix chips in Builders mode
+  const toggleRemixChip = (chip: RemixChip) => {
+    const exists = activeRemixes.includes(chip.label);
+    const nextLabels = exists
+      ? activeRemixes.filter((l) => l !== chip.label)
+      : [...activeRemixes, chip.label];
+    setActiveRemixes(nextLabels);
+
+    const chipsPool = activePreset?.remixChips || [];
+    const activeTexts = chipsPool
+      .filter((c) => nextLabels.includes(c.label))
+      .map((c) => c.appendPrompt);
+
+    const rootText = userEditedPrompt ? prompt : basePrompt;
+    if (userEditedPrompt) {
+      if (!exists) {
+        setPrompt(`${rootText.trim()} ${chip.appendPrompt}`);
+      }
+    } else {
+      setPrompt(
+        activeTexts.length > 0
+          ? `${basePrompt}\n\n✨ Remix twists: ${activeTexts.join(' ')}`
+          : basePrompt
+      );
+    }
+  };
+
   const startMicRecording = async () => {
     try {
       const mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -240,7 +322,6 @@ export default function GeminiArenaPage() {
       processor.onaudioprocess = (ev) => {
         const channel = ev.inputBuffer.getChannelData(0);
         pcmChunksRef.current.push(new Float32Array(channel));
-        // Compute RMS for live waveform bars
         let sum = 0;
         for (let i = 0; i < channel.length; i += 16) {
           sum += channel[i] * channel[i];
@@ -278,7 +359,9 @@ export default function GeminiArenaPage() {
         });
       }, 1000);
     } catch {
-      alert('Microphone permission was denied or no microphone was found. You can also click the On-Call Voice Triage preset to test with a bundled WAV clip!');
+      alert(
+        'Microphone permission was denied or unavailable. Click "Sample Voice" to test with our bundled voice recording!'
+      );
     }
   };
 
@@ -302,7 +385,7 @@ export default function GeminiArenaPage() {
       const wavAtt = encodeMonoWavAttachment(
         pcmChunksRef.current,
         sampleRate,
-        'live-voice-prompt.wav'
+        'live-voice-note.wav'
       );
       setAudio(wavAtt);
       pcmChunksRef.current = [];
@@ -350,9 +433,8 @@ export default function GeminiArenaPage() {
       headers['x-gemini-api-key'] = byokKey.trim();
     }
 
-    // Track final lane snapshots locally for immediate deterministic + Judge evaluation
     const completedSnapshots: Record<LaneKey, LaneRuntimeState> = {
-      helium: { ...freshLanes.helium },
+      flash: { ...freshLanes.flash },
       hydrogen: { ...freshLanes.hydrogen },
       neon: { ...freshLanes.neon },
       carbon: { ...freshLanes.carbon },
@@ -388,7 +470,6 @@ export default function GeminiArenaPage() {
           let buffer = '';
           let accThought = '';
           let accText = '';
-          let resolvedModelId = MODEL_LANES[laneKey].defaultModelId;
 
           while (true) {
             const { value, done } = await reader.read();
@@ -402,10 +483,9 @@ export default function GeminiArenaPage() {
               const evt = JSON.parse(line.slice(6)) as BenchmarkSSEEvent;
 
               if (evt.type === 'meta') {
-                resolvedModelId = evt.resolvedModelId;
                 setLanes((prev) => ({
                   ...prev,
-                  [laneKey]: { ...prev[laneKey], resolvedModelId },
+                  [laneKey]: { ...prev[laneKey], resolvedModelId: evt.resolvedModelId },
                 }));
               } else if (evt.type === 'thought') {
                 accThought += evt.delta;
@@ -509,7 +589,6 @@ export default function GeminiArenaPage() {
     if (controller.signal.aborted) return;
     setIsRunning(false);
 
-    // Award deterministic Fastest & Lowest Cost badges across valid lanes
     const validCompleted = LANE_ORDER.filter(
       (k) =>
         completedSnapshots[k].status === 'done' &&
@@ -543,7 +622,6 @@ export default function GeminiArenaPage() {
         return next;
       });
 
-      // Trigger structured Gemini-as-a-Judge rubric in background
       setJudging(true);
       try {
         const judgeRes = await fetch('/api/benchmark/judge', {
@@ -592,64 +670,109 @@ export default function GeminiArenaPage() {
           });
         }
       } catch {
-        // Non-fatal if judge times out or aborts
+        // Non-fatal
       } finally {
         setJudging(false);
       }
     }
   };
 
+  const visiblePresets =
+    personaMode === 'builders' ? BUILDER_PRESETS : DEVELOPER_PRESETS;
+
   return (
-    <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-950/35 via-[#050811] to-[#050811] text-slate-100">
-      {/* Top Navbar with Persona Toggle */}
-      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#050811]/85 backdrop-blur-xl">
+    <div
+      data-persona={personaMode}
+      data-theme={themeMode}
+      className="arena-shell min-h-screen"
+    >
+      {/* === STICKY TOP HEADER === */}
+      <header
+        className="sticky top-0 z-30 border-b border-[var(--border)] backdrop-blur-xl"
+        style={{ backgroundColor: 'var(--bg-nav)' }}
+      >
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          {/* Brand Identity */}
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-emerald-400 p-[1.5px]">
-              <div className="w-full h-full rounded-[10px] bg-slate-950 flex items-center justify-center">
-                <Flame className="w-5 h-5 text-emerald-400" />
-              </div>
+            <div
+              className="w-10 h-10 arena-btn-radius flex items-center justify-center shadow-sm"
+              style={{
+                background:
+                  'linear-gradient(135deg, #4285F4 0%, #34A853 35%, #FBBC04 70%, #EA4335 100%)',
+              }}
+            >
+              <Flame className="w-5 h-5 text-white" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-white">
+                <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-[var(--fg)]">
                   Gemini Arena
                 </h1>
-                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
-                  Gemini 4 Multimodal Studio
+                <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 arena-btn-radius bg-[var(--brand-soft)] text-[var(--brand)] border border-[var(--border)]">
+                  {personaMode === 'builders'
+                    ? 'Everyday Play Studio'
+                    : 'Telemetry & Eval HUD'}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400 hidden sm:block">
-                Right-size speed, token cost &amp; quality across Text, Image &amp; Native Voice
+              <p className="text-[11px] text-[var(--fg-muted)] hidden sm:block">
+                {personaMode === 'builders'
+                  ? 'Try daily tasks with photos & voice—watch 4 Gemini characters race & remix live!'
+                  : 'Benchmark TTFT, modality tokens, schema adherence & SLA cost across Gemini 4'}
               </p>
             </div>
           </div>
 
-          {/* Builders vs Developers Toggle */}
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800 shadow-inner">
+          {/* Right Controls: Persona Toggle + Light/Dark Theme Switch */}
+          <div className="flex items-center gap-2.5">
+            {/* Builders vs Developers Toggle */}
+            <div className="flex items-center gap-1 p-1 arena-well">
+              <button
+                type="button"
+                onClick={() => handleSwitchPersona('builders')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 arena-btn-radius text-xs font-bold transition cursor-pointer min-h-[34px] ${
+                  personaMode === 'builders'
+                    ? 'bg-[var(--brand)] text-[var(--brand-fg)] shadow-sm'
+                    : 'text-[var(--fg-muted)] hover:text-[var(--fg)]'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                Builders
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSwitchPersona('developers')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 arena-btn-radius text-xs font-bold transition cursor-pointer min-h-[34px] ${
+                  personaMode === 'developers'
+                    ? 'bg-[var(--brand)] text-[var(--brand-fg)] shadow-sm'
+                    : 'text-[var(--fg-muted)] hover:text-[var(--fg)]'
+                }`}
+              >
+                <Code2 className="w-3.5 h-3.5" />
+                Developers
+              </button>
+            </div>
+
+            {/* Light / Dark UI Toggle */}
             <button
               type="button"
-              onClick={() => setPersonaMode('builders')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                personaMode === 'builders'
-                  ? 'bg-emerald-500 text-slate-950 shadow'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
+              onClick={() =>
+                setThemeMode((prev) => (prev === 'light' ? 'dark' : 'light'))
+              }
+              aria-label={`Switch to ${themeMode === 'light' ? 'dark' : 'light'} theme`}
+              className="inline-flex items-center gap-1.5 px-3 py-2 arena-well hover:bg-[var(--surface-3)] text-xs font-semibold text-[var(--fg)] transition cursor-pointer min-h-[38px]"
+              title="Toggle Light / Dark UI"
             >
-              <Users className="w-3.5 h-3.5" />
-              Builders
-            </button>
-            <button
-              type="button"
-              onClick={() => setPersonaMode('developers')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                personaMode === 'developers'
-                  ? 'bg-indigo-500 text-white shadow'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Code2 className="w-3.5 h-3.5" />
-              Developers
+              {themeMode === 'light' ? (
+                <>
+                  <Moon className="w-4 h-4 text-indigo-600" />
+                  <span className="hidden sm:inline">Dark</span>
+                </>
+              ) : (
+                <>
+                  <Sun className="w-4 h-4 text-amber-400" />
+                  <span className="hidden sm:inline">Light</span>
+                </>
+              )}
             </button>
           </div>
         </div>
@@ -668,55 +791,75 @@ export default function GeminiArenaPage() {
               setActivePreset(null);
             }
           }}
-          className="rounded-2xl border border-slate-800 bg-slate-900/75 backdrop-blur-md p-4 sm:p-5 space-y-3.5 shadow-xl"
+          className="arena-card p-4 sm:p-5 space-y-3.5"
         >
-          {/* 3 Built-In Example Benchmark Chips */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
-              Example Benchmarks:
-            </span>
-            {ARENA_PRESETS.map((preset) => {
-              const isSelected = activePreset?.id === preset.id;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => applyPreset(preset)}
-                  className={`group inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs transition cursor-pointer ${
-                    isSelected
-                      ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-100'
-                      : 'border-slate-800 bg-slate-950/80 text-slate-300 hover:border-slate-700'
-                  }`}
-                >
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
-                    {preset.badge}
-                  </span>
-                  <span className="font-semibold">{preset.title}</span>
-                </button>
-              );
-            })}
+          {/* Persona-Tailored Preset Shelf */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                {personaMode === 'builders'
+                  ? '✨ Pick a Daily Life Challenge (1-Click):'
+                  : '⚡ Engineering Benchmark Suites:'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+              {visiblePresets.map((preset) => {
+                const isSelected = activePreset?.id === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => applyPreset(preset)}
+                    className={`text-left p-3 arena-well transition cursor-pointer flex items-start gap-3 ${
+                      isSelected
+                        ? '!border-[var(--brand)] ring-2 ring-[var(--brand-soft)] bg-[var(--surface)]'
+                        : 'hover:bg-[var(--surface-3)]'
+                    }`}
+                  >
+                    <span className="text-2xl leading-none mt-0.5 select-none">
+                      {preset.emoji}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-xs font-extrabold text-[var(--fg)] truncate">
+                          {preset.title}
+                        </span>
+                        <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-[var(--brand-soft)] text-[var(--brand)] shrink-0">
+                          {preset.badge}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[var(--fg-muted)] line-clamp-1 mt-0.5">
+                        {preset.subtitle}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {/* Ground-Truth Benchmark Trap Banner */}
+          {/* Context / Ground-Truth Hint Banner */}
           {activePreset && (
-            <div className="flex items-start gap-2 rounded-xl bg-indigo-950/35 border border-indigo-500/25 px-3 py-2 text-xs text-indigo-200">
-              <Info className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
-              <div>
-                <span className="font-semibold">{activePreset.subtitle} — </span>
-                <span className="text-indigo-200/85">
-                  {activePreset.expectedTrapNote}
-                </span>
+            <div className="flex items-start gap-2 arena-well px-3.5 py-2 text-xs">
+              <Info className="w-4 h-4 text-[var(--brand)] shrink-0 mt-0.5" />
+              <div className="text-[var(--fg-secondary)]">
+                <strong className="text-[var(--fg)]">
+                  {personaMode === 'builders' ? 'What is inside: ' : 'Ground-Truth Check: '}
+                </strong>
+                {activePreset.expectedTrapNote}
               </div>
             </div>
           )}
 
           {/* Prompt Textarea */}
-          <div className="relative">
+          <div>
             <textarea
-              rows={3}
+              rows={personaMode === 'builders' ? 3 : 4}
               value={prompt}
               onChange={(e) => {
                 setPrompt(e.target.value);
+                setUserEditedPrompt(true);
               }}
               onKeyDown={(e) => {
                 if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !isRunning) {
@@ -724,21 +867,56 @@ export default function GeminiArenaPage() {
                   runBenchmarkRace();
                 }
               }}
-              placeholder="Enter a prompt, drop/paste an image, or record a voice instruction..."
-              className="w-full rounded-xl bg-slate-950/95 border border-slate-800 focus:border-indigo-500 focus:outline-none p-3.5 text-sm text-slate-100 placeholder:text-slate-500 leading-relaxed resize-y"
+              placeholder={
+                personaMode === 'builders'
+                  ? 'Ask anything about your day, snap a fridge/receipt photo, or record a quick voice note...'
+                  : 'Enter benchmark prompt, drop/paste image, or attach 16kHz WAV audio...'
+              }
+              className={`w-full arena-well p-3.5 text-sm text-[var(--fg)] placeholder:text-[var(--fg-muted)] leading-relaxed resize-y ${
+                personaMode === 'developers' ? 'font-mono text-xs' : ''
+              }`}
             />
           </div>
+
+          {/* Interactive Lively Remix Chips (Builders Mode!) */}
+          {personaMode === 'builders' &&
+            activePreset?.remixChips &&
+            activePreset.remixChips.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--accent-chip)]">
+                  <Wand2 className="w-3.5 h-3.5" />
+                  Remix &amp; Spice It Up:
+                </span>
+                {activePreset.remixChips.map((chip) => {
+                  const active = activeRemixes.includes(chip.label);
+                  return (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      onClick={() => toggleRemixChip(chip)}
+                      className={`px-3 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${
+                        active
+                          ? 'bg-[var(--accent-chip)] text-white border-transparent shadow-sm scale-[1.02]'
+                          : 'bg-[var(--accent-chip-soft)] text-[var(--accent-chip)] border-transparent hover:opacity-85'
+                      }`}
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
           {/* Attached Image / Voice Preview Chips */}
           {(image || audio || recording) && (
             <div className="flex flex-wrap items-center gap-3 pt-0.5">
               {image && (
-                <div className="flex items-center gap-2.5 rounded-xl border border-sky-500/35 bg-sky-950/25 p-2 pr-3">
+                <div className="flex items-center gap-2.5 arena-well p-2 pr-3 !border-sky-500/40">
                   <button
                     type="button"
                     onClick={() => setShowImageLightbox(true)}
-                    className="relative group w-12 h-12 rounded-lg overflow-hidden border border-slate-700 shrink-0 cursor-pointer"
-                    title="Click to inspect full image"
+                    className="relative group w-12 h-12 rounded-lg overflow-hidden border border-[var(--border)] shrink-0 cursor-pointer"
+                    title="Click to zoom image"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -751,39 +929,39 @@ export default function GeminiArenaPage() {
                     </span>
                   </button>
                   <div className="text-xs">
-                    <div className="font-semibold text-sky-200 truncate max-w-[180px]">
+                    <div className="font-bold text-[var(--fg)] truncate max-w-[190px]">
                       {image.label}
                     </div>
                     <button
                       type="button"
                       onClick={() => setShowImageLightbox(true)}
-                      className="text-[11px] text-sky-400 hover:underline cursor-pointer"
+                      className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
                     >
-                      Click to zoom image
+                      Tap to inspect photo
                     </button>
                   </div>
                   <button
                     type="button"
                     onClick={() => setImage(null)}
-                    className="p-1 rounded-md hover:bg-slate-800 text-slate-400 hover:text-rose-400 cursor-pointer"
+                    className="p-1.5 rounded-lg hover:bg-[var(--surface-3)] text-[var(--fg-muted)] hover:text-rose-500 cursor-pointer"
                     title="Remove image"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               )}
 
               {recording && (
-                <div className="flex items-center gap-3 rounded-xl border border-rose-500/50 bg-rose-950/30 px-3.5 py-2">
+                <div className="flex items-center gap-3 arena-well !border-rose-500/60 bg-rose-500/10 px-3.5 py-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
-                  <span className="text-xs font-semibold text-rose-200 font-mono">
+                  <span className="text-xs font-bold text-rose-600 dark:text-rose-300 font-mono">
                     REC {recordSeconds}s / 15s
                   </span>
                   <div className="flex items-end gap-0.5 h-5">
                     {waveBars.map((h, idx) => (
                       <span
                         key={idx}
-                        className="w-1 bg-rose-400 rounded-full transition-all duration-75"
+                        className="w-1 bg-rose-500 rounded-full transition-all duration-75"
                         style={{ height: `${Math.min(20, Math.max(4, h / 4))}px` }}
                       />
                     ))}
@@ -791,7 +969,7 @@ export default function GeminiArenaPage() {
                   <button
                     type="button"
                     onClick={stopMicRecording}
-                    className="px-2.5 py-1 rounded-lg bg-rose-500 text-white text-xs font-semibold cursor-pointer"
+                    className="px-3 py-1 arena-btn-radius bg-rose-500 text-white text-xs font-bold cursor-pointer"
                   >
                     Done
                   </button>
@@ -799,14 +977,12 @@ export default function GeminiArenaPage() {
               )}
 
               {audio && !recording && (
-                <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-purple-500/35 bg-purple-950/25 px-3 py-2">
-                  <Volume2 className="w-4 h-4 text-purple-300 shrink-0" />
+                <div className="flex flex-wrap items-center gap-2.5 arena-well !border-purple-500/40 px-3 py-2">
+                  <Volume2 className="w-4 h-4 text-purple-600 dark:text-purple-300 shrink-0" />
                   <div className="text-xs mr-1">
-                    <div className="font-semibold text-purple-200">
-                      {audio.label}
-                    </div>
-                    <div className="text-[10px] font-mono text-purple-300/80">
-                      16kHz Mono PCM WAV · {audio.durationSec}s (Native Gemini Audio)
+                    <div className="font-bold text-[var(--fg)]">{audio.label}</div>
+                    <div className="text-[10px] font-mono text-[var(--fg-muted)]">
+                      {audio.durationSec}s Native Voice Clip
                     </div>
                   </div>
                   <audio
@@ -817,20 +993,19 @@ export default function GeminiArenaPage() {
                   <button
                     type="button"
                     onClick={() => setAudio(null)}
-                    className="p-1 rounded-md hover:bg-slate-800 text-slate-400 hover:text-rose-400 cursor-pointer"
+                    className="p-1.5 rounded-lg hover:bg-[var(--surface-3)] text-[var(--fg-muted)] hover:text-rose-500 cursor-pointer"
                     title="Remove voice clip"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               )}
             </div>
           )}
 
-          {/* Multimodal Input Controls + Run Button */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-slate-800/80">
+          {/* Bottom Dock Toolbar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--border)]">
             <div className="flex flex-wrap items-center gap-2">
-              {/* Image Upload */}
               <input
                 ref={fileInputRef}
                 type="file"
@@ -849,80 +1024,87 @@ export default function GeminiArenaPage() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 arena-well hover:bg-[var(--surface-3)] text-xs font-semibold text-[var(--fg)] transition cursor-pointer min-h-[38px]"
               >
-                <ImagePlus className="w-4 h-4 text-sky-400" />
-                Image Input
+                <ImagePlus className="w-4 h-4 text-sky-500" />
+                {personaMode === 'builders' ? 'Add Photo' : 'Image Input'}
               </button>
 
-              {/* Voice Input */}
               <button
                 type="button"
                 onClick={recording ? stopMicRecording : startMicRecording}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 arena-well text-xs font-semibold transition cursor-pointer min-h-[38px] ${
                   recording
-                    ? 'bg-rose-500/20 border-rose-500 text-rose-200'
-                    : 'bg-slate-950 hover:bg-slate-800 border-slate-800 text-slate-200'
+                    ? '!border-rose-500 bg-rose-500/15 text-rose-600 dark:text-rose-300'
+                    : 'hover:bg-[var(--surface-3)] text-[var(--fg)]'
                 }`}
               >
                 <Mic
                   className={`w-4 h-4 ${
-                    recording ? 'text-rose-400 animate-pulse' : 'text-purple-400'
+                    recording ? 'text-rose-500 animate-pulse' : 'text-purple-500'
                   }`}
                 />
-                {recording ? 'Stop Mic' : 'Voice Input'}
+                {recording
+                  ? 'Stop Mic'
+                  : personaMode === 'builders'
+                  ? 'Speak Voice Note'
+                  : 'Voice Input'}
               </button>
 
               <button
                 type="button"
                 onClick={async () => {
-                  const sample = await loadSampleVoiceClipAttachment();
+                  const sample = await loadSampleVoiceClipAttachment(
+                    personaMode === 'builders' ? 'weekend_voice' : 'oncall_voice'
+                  );
                   setAudio(sample);
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-[11px] text-slate-400 hover:text-purple-200 transition cursor-pointer"
-                title="Attach bundled spoken bug report WAV sample"
+                className="inline-flex items-center gap-1.5 px-3 py-2 arena-well hover:bg-[var(--surface-3)] text-xs font-medium text-[var(--fg-secondary)] transition cursor-pointer min-h-[38px]"
+                title="Load a bundled sample voice clip"
               >
-                <AudioLines className="w-3.5 h-3.5 text-purple-400" />
-                Sample WAV
+                <AudioLines className="w-3.5 h-3.5 text-purple-500" />
+                Sample Voice
               </button>
 
-              {/* Output Contract Mode Toggle */}
-              <div className="flex items-center p-0.5 rounded-xl bg-slate-950 border border-slate-800 text-xs">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setParams((p) => ({ ...p, outputContract: 'freeform' }))
-                  }
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg transition cursor-pointer ${
-                    params.outputContract === 'freeform'
-                      ? 'bg-slate-800 text-white font-medium'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  Freeform
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setParams((p) => ({ ...p, outputContract: 'json_schema' }))
-                  }
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg transition cursor-pointer ${
-                    params.outputContract === 'json_schema'
-                      ? 'bg-indigo-500/25 text-indigo-200 font-medium'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  <FileJson className="w-3.5 h-3.5 text-indigo-400" />
-                  Strict JSON
-                </button>
-              </div>
+              {/* Output Contract Selector (Always visible in Developers; clean optional toggle in Builders) */}
+              {personaMode === 'developers' && (
+                <div className="flex items-center p-0.5 arena-well text-xs">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setParams((p) => ({ ...p, outputContract: 'freeform' }))
+                    }
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded transition cursor-pointer ${
+                      params.outputContract === 'freeform'
+                        ? 'bg-[var(--brand)] text-[var(--brand-fg)] font-semibold'
+                        : 'text-[var(--fg-muted)] hover:text-[var(--fg)]'
+                    }`}
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    Freeform
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setParams((p) => ({ ...p, outputContract: 'json_schema' }))
+                    }
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded transition cursor-pointer ${
+                      params.outputContract === 'json_schema'
+                        ? 'bg-[var(--brand)] text-[var(--brand-fg)] font-semibold'
+                        : 'text-[var(--fg-muted)] hover:text-[var(--fg)]'
+                    }`}
+                  >
+                    <FileJson className="w-3.5 h-3.5" />
+                    Strict JSON
+                  </button>
+                </div>
+              )}
             </div>
 
-            {/* Primary Run / Stop Action */}
+            {/* Primary Action */}
             <div className="flex items-center gap-2.5">
               {personaMode === 'developers' && (
-                <span className="hidden md:inline-flex items-center gap-1 text-[11px] font-mono text-indigo-300 bg-indigo-950/40 border border-indigo-500/25 px-2.5 py-1 rounded-lg">
+                <span className="hidden md:inline-flex items-center gap-1 text-[11px] font-mono text-[var(--brand)] bg-[var(--brand-soft)] px-2.5 py-1.5 rounded border border-[var(--border)]">
                   <BrainCircuit className="w-3.5 h-3.5" />
                   thinkingLevel={params.thinkingLevel}
                 </span>
@@ -932,19 +1114,28 @@ export default function GeminiArenaPage() {
                 <button
                   type="button"
                   onClick={stopRace}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold text-sm transition shadow-lg shadow-rose-500/25 cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 arena-btn-radius bg-rose-500 hover:bg-rose-600 text-white font-extrabold text-sm transition shadow-md cursor-pointer min-h-[42px]"
                 >
                   <Square className="w-4 h-4 fill-current" />
-                  Stop Race
+                  Stop
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={runBenchmarkRace}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 hover:brightness-110 text-slate-950 font-extrabold text-sm transition shadow-lg shadow-emerald-500/20 cursor-pointer"
+                  className="inline-flex items-center gap-2 px-6 py-2.5 arena-btn-radius bg-[var(--brand)] hover:opacity-95 text-[var(--brand-fg)] font-extrabold text-sm transition shadow-md cursor-pointer min-h-[42px]"
                 >
-                  <Play className="w-4 h-4 fill-current" />
-                  Run 4-Model Arena
+                  {personaMode === 'builders' ? (
+                    <>
+                      <Sparkles className="w-4 h-4" />
+                      Race All 4 Characters!
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-4 h-4 fill-current" />
+                      Run 4-Model Benchmark
+                    </>
+                  )}
                 </button>
               )}
             </div>
@@ -992,7 +1183,7 @@ export default function GeminiArenaPage() {
           ))}
         </section>
 
-        {/* === ACTIONABLE PARETO VERDICT & MONTHLY COST SIMULATOR === */}
+        {/* === ACTIONABLE VERDICT & SCALE CALCULATOR === */}
         <VerdictPanel
           personaMode={personaMode}
           lanes={lanes}
@@ -1005,22 +1196,22 @@ export default function GeminiArenaPage() {
         />
       </main>
 
-      {/* Fullscreen Image Lightbox Modal (great for inspecting the receipt in live demos!) */}
+      {/* Fullscreen Image Lightbox Modal */}
       {showImageLightbox && image && (
         <div
           onClick={() => setShowImageLightbox(false)}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative max-w-lg w-full rounded-2xl border border-slate-700 bg-slate-900 p-3 shadow-2xl"
+            className="arena-card relative max-w-xl w-full p-3.5 shadow-2xl"
           >
-            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-800 text-xs text-slate-300">
-              <span className="font-mono">{image.label}</span>
+            <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--border)] text-xs text-[var(--fg)]">
+              <span className="font-mono font-semibold">{image.label}</span>
               <button
                 type="button"
                 onClick={() => setShowImageLightbox(false)}
-                className="p-1 rounded-lg hover:bg-slate-800 cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-[var(--surface-2)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

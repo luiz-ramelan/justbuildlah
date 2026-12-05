@@ -1,25 +1,163 @@
-import { OutputContractMode } from '@/types/arena';
+import { ArenaPersonaMode, OutputContractMode } from '@/types/arena';
+
+export interface RemixChip {
+  label: string;
+  appendPrompt: string;
+}
 
 export interface ArenaPreset {
-  id: 'receipt-audit' | 'voice-triage' | 'cloud-run-sla';
+  id: string;
+  persona: ArenaPersonaMode;
+  emoji: string;
   badge: string;
   title: string;
   subtitle: string;
   modalityHint: 'image' | 'audio' | 'text';
+  sampleVariant?: 'receipt' | 'fridge' | 'oncall_voice' | 'weekend_voice';
   prompt: string;
   systemInstruction: string;
   outputContract: OutputContractMode;
   jsonSchema: Record<string, unknown>;
   expectedTrapNote: string;
+  remixChips?: RemixChip[];
 }
 
-export const ARENA_PRESETS: ArenaPreset[] = [
+export const BUILDER_PRESETS: ArenaPreset[] = [
+  {
+    id: 'fridge-dinner',
+    persona: 'builders',
+    emoji: '🍳',
+    badge: 'Photo + Ideas',
+    title: 'Fridge Leftovers → 15-Min Dinner',
+    subtitle: 'Snap your open fridge and get 2 fast, tasty meal ideas',
+    modalityHint: 'image',
+    sampleVariant: 'fridge',
+    prompt:
+      "Look inside my open fridge! Spot what ingredients I actually have on the shelves and give me 2 fun, delicious 15-minute meal ideas using ONLY these items (plus basic cooking oil, salt, and pepper). Keep the steps super simple!",
+    systemInstruction:
+      'You are a warm, creative home chef. First list the ingredients you spot on each shelf, then give 2 easy recipes with short headings and bullet points. Do not invent meat or groceries not visible in the fridge.',
+    outputContract: 'freeform',
+    jsonSchema: {
+      type: 'OBJECT',
+      properties: {
+        ingredientsSpotted: { type: 'ARRAY', items: { type: 'STRING' } },
+        recipes: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              title: { type: 'STRING' },
+              prepTimeMinutes: { type: 'INTEGER' },
+              steps: { type: 'ARRAY', items: { type: 'STRING' } },
+            },
+            required: ['title', 'prepTimeMinutes', 'steps'],
+          },
+        },
+      },
+      required: ['ingredientsSpotted', 'recipes'],
+    },
+    expectedTrapNote:
+      'Inside the fridge: Bananas, red & yellow bell peppers, oranges, speckled quail eggs + brown eggs, fresh herbs, cabbage, cucumbers, tomatoes, and a sealed leftover container!',
+    remixChips: [
+      { label: '🌶️ Make it Spicy', appendPrompt: 'Give both dishes a bold, zesty kick!' },
+      { label: '💪 High-Protein', appendPrompt: 'Focus on maximizing protein with the eggs & quail eggs.' },
+      { label: '🍳 One-Pan Only', appendPrompt: 'Restrict to strictly one pan for fast cleanup.' },
+      { label: '🍹 Add Fresh Drink', appendPrompt: 'Pair it with a quick refreshing fruit drink from the top shelves!' },
+    ],
+  },
+  {
+    id: 'weekend-voice',
+    persona: 'builders',
+    emoji: '🎙️',
+    badge: 'Voice Note',
+    title: 'Voice Note → Saturday Hangout Plan',
+    subtitle: 'Turn a quick spoken voice memo into a rain-proof group itinerary',
+    modalityHint: 'audio',
+    sampleVariant: 'weekend_voice',
+    prompt:
+      'Listen to my voice note and put together a fun, stress-free Saturday afternoon hangout plan for the 4 of us—include vegetarian-friendly food, a rain-proof activity, and estimated cost per person!',
+    systemInstruction:
+      'You are a lively local weekend concierge. Keep recommendations practical, upbeat, budget-conscious, and easy to scan.',
+    outputContract: 'freeform',
+    jsonSchema: {
+      type: 'OBJECT',
+      properties: {
+        vibeSummary: { type: 'STRING' },
+        stops: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              time: { type: 'STRING' },
+              placeType: { type: 'STRING' },
+              whyItFits: { type: 'STRING' },
+              estCostPerPerson: { type: 'NUMBER' },
+            },
+            required: ['time', 'placeType', 'whyItFits', 'estCostPerPerson'],
+          },
+        },
+        totalEstPerPerson: { type: 'NUMBER' },
+      },
+      required: ['vibeSummary', 'stops', 'totalEstPerPerson'],
+    },
+    expectedTrapNote:
+      'Voice memo details: 4 friends around Marina Bay on Saturday afternoon, 1 vegetarian, under $35/person total, cozy indoor option if it rains.',
+    remixChips: [
+      { label: '💸 Keep Under $20', appendPrompt: 'Tighten total budget to under $20 per person!' },
+      { label: '🍰 Add Dessert Stop', appendPrompt: 'Squeeze in an iconic dessert or matcha stop.' },
+      { label: '📸 Cute Photo Spots', appendPrompt: 'Highlight the best aesthetic photo spots along the route.' },
+    ],
+  },
+  {
+    id: 'group-bill-split',
+    persona: 'builders',
+    emoji: '💸',
+    badge: 'Daily Life',
+    title: 'Messy Group Chat → Fair Bill Split',
+    subtitle: 'Untangle uneven trip expenses into the fewest PayNow transfers',
+    modalityHint: 'text',
+    prompt:
+      "Help untangle our messy group chat from today's day trip and tell us the simplest way to settle up:\n• Maya paid $84 for the car rental + petrol (for all 4 of us: Maya, Liam, Chloe, Sam).\n• Liam paid $48 for brunch for all 4 of us.\n• Chloe paid $36 for cafe pastries, EXCEPT Sam skipped pastries because he was full (only Maya, Liam, and Chloe shared them).\n• Sam paid $20 for parking for everyone.\n\nShow each person's fair share and the minimum transfers needed so everyone is square!",
+    systemInstruction:
+      'You are a friendly, crystal-clear group expense helper. Double-check who shared each item before dividing, show simple math, and keep the tone warm.',
+    outputContract: 'freeform',
+    jsonSchema: {
+      type: 'OBJECT',
+      properties: {
+        totalTripSpend: { type: 'NUMBER' },
+        fairSharePerPerson: {
+          type: 'OBJECT',
+          properties: {
+            Maya: { type: 'NUMBER' },
+            Liam: { type: 'NUMBER' },
+            Chloe: { type: 'NUMBER' },
+            Sam: { type: 'NUMBER' },
+          },
+          required: ['Maya', 'Liam', 'Chloe', 'Sam'],
+        },
+        settlements: { type: 'ARRAY', items: { type: 'STRING' } },
+      },
+      required: ['totalTripSpend', 'fairSharePerPerson', 'settlements'],
+    },
+    expectedTrapNote:
+      'Check: Shared by 4 = ($84+$48+$20)/4 = $38 each. Pastries ($36/3 = $12) add to Maya, Liam & Chloe ($50 each), while Sam owes $38 (paid $20 → Sam pays Maya $18; Liam pays Maya $2; Chloe pays Maya $14)!',
+    remixChips: [
+      { label: '💬 Write Cute WhatsApp Msg', appendPrompt: 'Also draft a friendly, funny 3-line WhatsApp message I can paste into the group chat!' },
+      { label: '🏆 Add Trip Superlatives', appendPrompt: 'Give each friend a lighthearted trip award based on what they paid for!' },
+    ],
+  },
+];
+
+export const DEVELOPER_PRESETS: ArenaPreset[] = [
   {
     id: 'receipt-audit',
-    badge: 'Image + JSON',
+    persona: 'developers',
+    emoji: '🧾',
+    badge: 'Vision + JSON',
     title: 'Receipt Audit Trap',
-    subtitle: 'Ignores crossed-out VOID item & catches +$2.00 printed total error',
+    subtitle: 'Excludes crossed-out VOID item & catches +$2.00 printed total error',
     modalityHint: 'image',
+    sampleVariant: 'receipt',
     prompt:
       'Audit this expense receipt image carefully. Extract ONLY valid purchased line items (exclude any crossed-out or VOID items). Calculate the exact mathematical total (valid items subtotal + 10% service charge + 9% GST on subtotal+service), compare it against the TOTAL CHARGED printed on the receipt, and report whether there is a billing discrepancy.',
     systemInstruction:
@@ -62,10 +200,13 @@ export const ARENA_PRESETS: ArenaPreset[] = [
   },
   {
     id: 'voice-triage',
-    badge: 'Voice + JSON',
+    persona: 'developers',
+    emoji: '🚨',
+    badge: 'Native Audio + JSON',
     title: 'On-Call Voice Triage',
     subtitle: 'Native audio bug report → P0 incident ticket & rollback flag',
     modalityHint: 'audio',
+    sampleVariant: 'oncall_voice',
     prompt:
       'Listen directly to this spoken on-call engineering voice note. Extract the incident severity, affected cloud region, suspected deploy version, exact emergency rollback feature flag, webhook failure rate percentage, and a concise 3-step mitigation checklist.',
     systemInstruction:
@@ -98,6 +239,8 @@ export const ARENA_PRESETS: ArenaPreset[] = [
   },
   {
     id: 'cloud-run-sla',
+    persona: 'developers',
+    emoji: '🧠',
     badge: 'Reasoning Trap',
     title: 'Cloud Run SLA Trap',
     subtitle: 'Tests cold-start p99 latency math (8.3s > 8.0s SLA) & warm vCPU cost',
@@ -129,4 +272,9 @@ export const ARENA_PRESETS: ArenaPreset[] = [
     expectedTrapNote:
       'Ground truth: Warm = 1.5s + (400/80)s = 6.5s (80 streams on 2 instances). Remaining 40 streams hit cold start: 1.8s + 6.5s = 8.3s > 8.0s SLA (FAILS!). Needs min-instances=3; 5-min cost = 3 * 2 vCPU * 300s * $0.000024 = $0.0432.',
   },
+];
+
+export const ARENA_PRESETS: ArenaPreset[] = [
+  ...BUILDER_PRESETS,
+  ...DEVELOPER_PRESETS,
 ];

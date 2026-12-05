@@ -56,6 +56,15 @@ test('Receipt Audit preset ground-truth math holds', () => {
   assert.equal(Number((printedTotal - computedTotal).toFixed(2)), 2.0);
 });
 
+test('Builders Group Bill Split preset math holds', () => {
+  const sharedFourWays = (84 + 48 + 20) / 4; // $38 each
+  const pastriesThreeWays = 36 / 3; // $12 each for Maya, Liam, Chloe
+  assert.equal(sharedFourWays, 38);
+  assert.equal(sharedFourWays + pastriesThreeWays, 50);
+  // Total paid: 84 + 48 + 36 + 20 = 188; Total owed: 50*3 + 38 = 188
+  assert.equal(84 + 48 + 36 + 20, 50 * 3 + 38);
+});
+
 test('Security hygiene: .gitignore and .dockerignore protect .env.local', () => {
   const root = process.cwd();
   const gitignore = readFileSync(resolve(root, '.gitignore'), 'utf8');
@@ -63,4 +72,6 @@ test('Security hygiene: .gitignore and .dockerignore protect .env.local', () => 
   assert.match(gitignore, /\.env\.\*/);
   assert.match(dockerignore, /\.env\.\*/);
   assert.ok(existsSync(resolve(root, 'public/samples/oncall-voice.wav')));
+  assert.ok(existsSync(resolve(root, 'public/samples/builders-voice.wav')));
+  assert.ok(existsSync(resolve(root, 'public/samples/fridge-leftovers.jpg')));
 });

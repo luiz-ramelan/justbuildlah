@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 
 function resolveModelId(laneKey: LaneKey): string {
   const envMap: Record<LaneKey, string | undefined> = {
-    helium: process.env.GEMINI_MODEL_HELIUM,
+    flash: process.env.GEMINI_MODEL_FLASH || process.env.GEMINI_MODEL_HELIUM,
     hydrogen: process.env.GEMINI_MODEL_HYDROGEN,
     neon: process.env.GEMINI_MODEL_NEON,
     carbon: process.env.GEMINI_MODEL_CARBON,

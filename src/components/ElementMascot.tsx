@@ -10,14 +10,25 @@ interface ElementMascotProps {
   accentHex: string;
   badges: LaneBadge[];
   slaBreached?: boolean;
+  onPoke?: () => void;
+  pokeCount?: number;
 }
 
+/**
+ * 4 Cartoon Mascots in Official Google Gemini Brand Colors:
+ * - Flash    → Gemini Blue   (#4285F4)
+ * - Hydrogen → Gemini Green  (#34A853)
+ * - Neon     → Gemini Yellow (#FBBC04)
+ * - Carbon   → Gemini Red    (#EA4335)
+ */
 export function ElementMascot({
   laneKey,
   status,
   accentHex,
   badges,
   slaBreached,
+  onPoke,
+  pokeCount = 0,
 }: ElementMascotProps) {
   const isWinner =
     badges.includes('best_value') || badges.includes('highest_quality');
@@ -26,7 +37,6 @@ export function ElementMascot({
   const isStreaming = status === 'streaming';
   const isActive = isThinking || isStreaming;
 
-  // Motion animation profile driven directly by live telemetry state
   const floatAnim = isFailed
     ? { x: [-3, 3, -3, 2, 0], rotate: [-4, 4, -3, 0] }
     : isStreaming
@@ -44,21 +54,26 @@ export function ElementMascot({
     : { duration: 2.8, repeat: Infinity, ease: 'easeInOut' as const };
 
   return (
-    <div className="relative flex items-center justify-center w-24 h-24 shrink-0 select-none">
-      {/* Ambient elemental aura */}
+    <button
+      type="button"
+      onClick={onPoke}
+      title="Tap character!"
+      className="relative flex items-center justify-center w-24 h-24 shrink-0 select-none cursor-pointer group focus:outline-none"
+    >
+      {/* Gemini brand color aura */}
       <div
-        className="absolute inset-1 rounded-full blur-xl transition-opacity duration-500"
+        className="absolute inset-1 rounded-full blur-xl transition-opacity duration-500 group-hover:opacity-50"
         style={{
           background: slaBreached
             ? 'rgba(245, 158, 11, 0.35)'
             : isFailed
-            ? 'rgba(239, 68, 68, 0.35)'
+            ? 'rgba(234, 67, 53, 0.4)'
             : accentHex,
-          opacity: isActive ? 0.42 : status === 'done' ? 0.25 : 0.14,
+          opacity: isActive ? 0.42 : status === 'done' ? 0.26 : 0.16,
         }}
       />
 
-      {/* Active thinking orbital ring */}
+      {/* Thinking orbital ring */}
       {isThinking && (
         <motion.div
           className="absolute inset-0 rounded-full border-2 border-dashed pointer-events-none"
@@ -68,7 +83,7 @@ export function ElementMascot({
         />
       )}
 
-      {/* SLA Breach warning ring (Developers mode) */}
+      {/* SLA Breach warning ring */}
       {slaBreached && !isFailed && (
         <div
           className="absolute inset-0 rounded-full border-2 border-amber-400/80 animate-pulse pointer-events-none"
@@ -77,7 +92,10 @@ export function ElementMascot({
       )}
 
       <motion.div
+        key={pokeCount}
+        initial={pokeCount > 0 ? { scale: 1.22, rotate: -8 } : false}
         animate={floatAnim}
+        whileTap={{ scale: 0.9 }}
         transition={floatTransition}
         className="relative z-10 w-20 h-20"
       >
@@ -87,80 +105,80 @@ export function ElementMascot({
             <g transform="translate(30, -10)">
               <polygon
                 points="2,18 8,4 20,13 32,4 38,18"
-                fill="#facc15"
-                stroke="#ca8a04"
+                fill="#FBBC04"
+                stroke="#B06000"
                 strokeWidth="2"
               />
-              <circle cx="8" cy="4" r="2.3" fill="#fef08a" />
-              <circle cx="20" cy="11" r="2.3" fill="#38bdf8" />
-              <circle cx="32" cy="4" r="2.3" fill="#fef08a" />
+              <circle cx="8" cy="4" r="2.3" fill="#FEF7E0" />
+              <circle cx="20" cy="11" r="2.3" fill="#4285F4" />
+              <circle cx="32" cy="4" r="2.3" fill="#FEF7E0" />
             </g>
           )}
 
-          {/* === HELIUM ("ZIP") — Winged Aerodynamic Courier Sprite === */}
-          {laneKey === 'helium' && (
+          {/* === FLASH — Gemini Blue (#4285F4) Speedster === */}
+          {laneKey === 'flash' && (
             <g>
-              {/* Little side wings */}
+              {/* Aerodynamic side wings */}
               <path
                 d="M18 52 Q4 40 12 32 Q22 36 24 48 Z"
-                fill="#e0f2fe"
-                stroke="#0284c7"
+                fill="#D2E3FC"
+                stroke="#1967D2"
                 strokeWidth="2"
               />
               <path
                 d="M82 52 Q96 40 88 32 Q78 36 76 48 Z"
-                fill="#e0f2fe"
-                stroke="#0284c7"
+                fill="#D2E3FC"
+                stroke="#1967D2"
                 strokeWidth="2"
               />
-              {/* Antenna lightning */}
+              {/* Top lightning bolt antenna */}
               <polyline
-                points="50,18 46,8 54,8 50,0"
+                points="50,18 45,8 55,8 49,0"
                 fill="none"
-                stroke="#38bdf8"
-                strokeWidth="2.8"
+                stroke="#4285F4"
+                strokeWidth="3"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
-              {/* Round balloon-bot body */}
+              {/* Google Blue #4285F4 round body */}
               <circle
                 cx="50"
                 cy="52"
                 r="28"
-                fill="#0ea5e9"
-                stroke="#bae6fd"
+                fill="#4285F4"
+                stroke="#D2E3FC"
                 strokeWidth="2.5"
               />
-              <ellipse cx="42" cy="36" rx="9" ry="5" fill="#7dd3fc" opacity="0.55" />
-              {/* Aviator visor */}
+              <ellipse cx="42" cy="36" rx="9" ry="5" fill="#8AB4F8" opacity="0.65" />
+              {/* Visor */}
               <rect
                 x="27"
                 y="40"
                 width="46"
                 height="18"
                 rx="9"
-                fill="#0f172a"
-                stroke="#e0f2fe"
+                fill="#0D2149"
+                stroke="#D2E3FC"
                 strokeWidth="2"
               />
-              <MascotEyes status={status} eyeColor="#38bdf8" y={49} />
-              <MascotMouth status={status} y={66} stroke="#e0f2fe" />
+              <MascotEyes status={status} eyeColor="#8AB4F8" y={49} />
+              <MascotMouth status={status} y={66} stroke="#E8F0FE" />
             </g>
           )}
 
-          {/* === HYDROGEN ("HYDRO") — Jetpack 1-Proton Atom Bot === */}
+          {/* === HYDROGEN — Gemini Green (#34A853) 1-Proton Atom === */}
           {laneKey === 'hydrogen' && (
             <g>
-              {/* Jetpack thrusters */}
-              <rect x="22" y="54" width="8" height="18" rx="3" fill="#065f46" />
-              <rect x="70" y="54" width="8" height="18" rx="3" fill="#065f46" />
+              {/* Twin boosters */}
+              <rect x="22" y="54" width="8" height="18" rx="3" fill="#137333" />
+              <rect x="70" y="54" width="8" height="18" rx="3" fill="#137333" />
               {isActive && (
                 <>
-                  <polygon points="23,72 29,72 26,84" fill="#fbbf24" />
-                  <polygon points="71,72 77,72 74,84" fill="#fbbf24" />
+                  <polygon points="23,72 29,72 26,84" fill="#FBBC04" />
+                  <polygon points="71,72 77,72 74,84" fill="#FBBC04" />
                 </>
               )}
-              {/* Electron orbital ellipse */}
+              {/* Electron orbit */}
               <ellipse
                 cx="50"
                 cy="52"
@@ -168,131 +186,131 @@ export function ElementMascot({
                 ry="14"
                 transform="rotate(-24 50 52)"
                 fill="none"
-                stroke="#6ee7b7"
+                stroke="#81C995"
                 strokeWidth="1.8"
                 strokeDasharray="4 3"
               />
-              <circle cx="83" cy="37" r="4.5" fill="#a7f3d0" stroke="#059669" strokeWidth="1.5" />
-              {/* Core sphere */}
+              <circle cx="83" cy="37" r="4.5" fill="#CEEAD6" stroke="#188038" strokeWidth="1.5" />
+              {/* Google Green #34A853 core */}
               <circle
                 cx="50"
                 cy="52"
                 r="26"
-                fill="#10b981"
-                stroke="#a7f3d0"
+                fill="#34A853"
+                stroke="#CEEAD6"
                 strokeWidth="2.5"
               />
-              {/* Visor screen */}
+              <ellipse cx="42" cy="37" rx="8" ry="4.5" fill="#81C995" opacity="0.55" />
+              {/* Visor */}
               <rect
                 x="30"
                 y="41"
                 width="40"
                 height="17"
                 rx="7"
-                fill="#062c22"
-                stroke="#6ee7b7"
+                fill="#0D3B1E"
+                stroke="#81C995"
                 strokeWidth="1.8"
               />
-              <MascotEyes status={status} eyeColor="#34d399" y={49.5} />
-              <MascotMouth status={status} y={65} stroke="#ecfdf5" />
+              <MascotEyes status={status} eyeColor="#81C995" y={49.5} />
+              <MascotMouth status={status} y={65} stroke="#E6F4EA" />
             </g>
           )}
 
-          {/* === NEON ("PULSE") — Electric Plasma Synth-Bot === */}
+          {/* === NEON — Gemini Yellow (#FBBC04) Glowing Synth-Bot === */}
           {laneKey === 'neon' && (
             <g>
-              {/* Side plasma coils */}
-              <rect x="15" y="42" width="7" height="20" rx="3.5" fill="#e879f9" />
-              <rect x="78" y="42" width="7" height="20" rx="3.5" fill="#e879f9" />
-              {/* Twin neon tube horns */}
+              {/* Side glow coils */}
+              <rect x="15" y="42" width="7" height="20" rx="3.5" fill="#F29900" />
+              <rect x="78" y="42" width="7" height="20" rx="3.5" fill="#F29900" />
+              {/* Twin glowing antennas */}
               <path
-                d="M36 26 L32 13"
-                stroke="#f0abfc"
+                d="M36 24 L32 12"
+                stroke="#FBBC04"
                 strokeWidth="4"
                 strokeLinecap="round"
               />
               <path
-                d="M64 26 L68 13"
-                stroke="#f0abfc"
+                d="M64 24 L68 12"
+                stroke="#FBBC04"
                 strokeWidth="4"
                 strokeLinecap="round"
               />
-              {/* Rounded CRT synth head */}
+              {/* Google Yellow #FBBC04 head */}
               <rect
                 x="22"
                 y="24"
                 width="56"
                 height="52"
                 rx="16"
-                fill="#7e22ce"
-                stroke="#e9d5ff"
+                fill="#FBBC04"
+                stroke="#FEF7E0"
                 strokeWidth="2.5"
               />
-              {/* Inner dark plasma face */}
+              {/* Inner dark visor screen for crisp contrast */}
               <rect
                 x="28"
                 y="32"
                 width="44"
                 height="34"
                 rx="10"
-                fill="#1a082e"
-                stroke="#c084fc"
+                fill="#2D2100"
+                stroke="#FDD663"
                 strokeWidth="1.6"
               />
-              <MascotEyes status={status} eyeColor="#e879f9" y={45} />
+              <MascotEyes status={status} eyeColor="#FDD663" y={45} />
               {isStreaming ? (
-                /* Synth equalizer bars when streaming */
-                <g fill="#f0abfc">
+                <g fill="#FBBC04">
                   <rect x="38" y="54" width="4" height="7" rx="1" />
                   <rect x="45" y="51" width="4" height="10" rx="1" />
                   <rect x="52" y="53" width="4" height="8" rx="1" />
                   <rect x="59" y="55" width="4" height="6" rx="1" />
                 </g>
               ) : (
-                <MascotMouth status={status} y={58} stroke="#f5d0fe" />
+                <MascotMouth status={status} y={58} stroke="#FEF7E0" />
               )}
             </g>
           )}
 
-          {/* === CARBON ("TITAN") — Diamond-Core Crystalline Golem === */}
+          {/* === CARBON — Gemini Red (#EA4335) Crystalline Diamond Core === */}
           {laneKey === 'carbon' && (
             <g>
-              {/* Floating top crystal shard */}
+              {/* Floating top Gemini Red crystal */}
               <polygon
-                points="50,6 57,16 50,22 43,16"
-                fill="#fde68a"
-                stroke="#d97706"
+                points="50,5 57,15 50,22 43,15"
+                fill="#FAD2CF"
+                stroke="#C5221F"
                 strokeWidth="1.8"
               />
-              {/* Octagonal diamond body */}
+              {/* Google Red #EA4335 faceted octagonal body */}
               <polygon
                 points="34,24 66,24 82,42 82,64 66,80 34,80 18,64 18,42"
-                fill="#d97706"
-                stroke="#fef3c7"
+                fill="#EA4335"
+                stroke="#FAD2CF"
                 strokeWidth="2.5"
               />
-              {/* Inner diamond facet lines */}
+              {/* Crystalline facet lines */}
               <polyline
                 points="18,42 34,46 66,46 82,42"
                 fill="none"
-                stroke="#fbbf24"
-                strokeWidth="1.4"
-                opacity="0.65"
+                stroke="#F28B82"
+                strokeWidth="1.5"
+                opacity="0.75"
               />
               {/* Armored visor */}
               <polygon
                 points="28,40 72,40 68,57 32,57"
-                fill="#1c1306"
-                stroke="#fcd34d"
+                fill="#3C0D09"
+                stroke="#F28B82"
                 strokeWidth="1.8"
               />
-              <MascotEyes status={status} eyeColor="#fbbf24" y={48.5} />
-              <MascotMouth status={status} y={67} stroke="#fef3c7" />
+              <MascotEyes status={status} eyeColor="#F28B82" y={48.5} />
+              <MascotMouth status={status} y={67} stroke="#FCE8E6" />
             </g>
           )}
         </svg>
       </motion.div>
-    </div>
+    </button>
   );
 }
 
@@ -306,9 +324,8 @@ function MascotEyes({
   y: number;
 }) {
   if (status === 'error' || status === 'schema_fail') {
-    // Comedic X_X / dizzy eyes on schema fail or error
     return (
-      <g stroke="#f87171" strokeWidth="2.4" strokeLinecap="round">
+      <g stroke="#F28B82" strokeWidth="2.4" strokeLinecap="round">
         <line x1="36" y1={y - 3.5} x2="43" y2={y + 3.5} />
         <line x1="43" y1={y - 3.5} x2="36" y2={y + 3.5} />
         <line x1="57" y1={y - 3.5} x2="64" y2={y + 3.5} />
@@ -318,7 +335,6 @@ function MascotEyes({
   }
 
   if (status === 'done') {
-    // Happy ^ ^ crescent eyes
     return (
       <g fill="none" stroke={eyeColor} strokeWidth="2.6" strokeLinecap="round">
         <path d={`M35 ${y + 2} Q39.5 ${y - 4.5} 44 ${y + 2}`} />
@@ -328,7 +344,6 @@ function MascotEyes({
   }
 
   if (status === 'thinking') {
-    // Focused upward-looking eyes
     return (
       <g fill={eyeColor}>
         <circle cx="40" cy={y - 1.5} r="3.6" />
@@ -363,7 +378,7 @@ function MascotMouth({
       <path
         d={`M43 ${y + 3} Q50 ${y - 3} 57 ${y + 3}`}
         fill="none"
-        stroke="#fca5a5"
+        stroke="#F28B82"
         strokeWidth="2.2"
         strokeLinecap="round"
       />

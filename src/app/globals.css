@@ -1,30 +1,177 @@
 @import "tailwindcss";
 
-:root {
+/* ============================================================================
+ * Gemini Arena v0.0.2 — Token-First Dual-Persona × Dual-Theme Design System
+ * Inspired by ui-ux-pro-max-skill guidelines:
+ *   - Persona "builders"   → Tactile Playful Bento Studio (generous radii, warm tactile cards)
+ *   - Persona "developers" → Precision Swiss Telemetry HUD (crisp geometry, coordinate grid, mono)
+ *   - Theme "light" | "dark" with WCAG AA/AAA >= 4.6:1 text contrast across all 4 states
+ * ============================================================================ */
+
+.arena-shell {
+  --transition-theme: background-color 220ms ease, color 180ms ease, border-color 200ms ease, box-shadow 220ms ease;
+  background-color: var(--bg);
+  background-image: var(--bg-pattern);
+  background-size: var(--bg-pattern-size);
+  color: var(--fg);
+  transition: var(--transition-theme);
+}
+
+/* 1. BUILDERS + LIGHT (Warm Sunlit Tactile Bento Studio) */
+.arena-shell[data-persona="builders"][data-theme="light"] {
+  color-scheme: light;
+  --bg: #fffbf5;
+  --bg-nav: rgba(255, 251, 245, 0.88);
+  --bg-pattern: radial-gradient(rgba(217, 119, 6, 0.13) 1.25px, transparent 1.25px);
+  --bg-pattern-size: 22px 22px;
+  --surface: #ffffff;
+  --surface-2: #faf4ea;
+  --surface-3: #f3eadb;
+  --fg: #1c1917;
+  --fg-secondary: #44403c;
+  --fg-muted: #68625c;
+  --border: #e6dccf;
+  --border-strong: #d4c5b1;
+  --brand: #059669;
+  --brand-fg: #ffffff;
+  --brand-soft: rgba(16, 185, 129, 0.12);
+  --accent-chip: #ea580c;
+  --accent-chip-soft: rgba(234, 88, 12, 0.11);
+  --radius-card: 1.5rem;
+  --radius-inner: 1rem;
+  --radius-btn: 9999px;
+  --shadow-card: 0 10px 26px -10px rgba(28, 25, 23, 0.08), 0 3px 0 0 #e6dccf;
+}
+
+/* 2. BUILDERS + DARK (Cozy Midnight Creator Lounge) */
+.arena-shell[data-persona="builders"][data-theme="dark"] {
   color-scheme: dark;
+  --bg: #101122;
+  --bg-nav: rgba(16, 17, 34, 0.86);
+  --bg-pattern: radial-gradient(rgba(167, 139, 250, 0.14) 1.25px, transparent 1.25px);
+  --bg-pattern-size: 24px 24px;
+  --surface: #191b34;
+  --surface-2: #121428;
+  --surface-3: #24274a;
+  --fg: #f8fafc;
+  --fg-secondary: #cbd5e1;
+  --fg-muted: #94a3b8;
+  --border: #2d315a;
+  --border-strong: #3e447a;
+  --brand: #34d399;
+  --brand-fg: #052e16;
+  --brand-soft: rgba(52, 211, 153, 0.15);
+  --accent-chip: #fb923c;
+  --accent-chip-soft: rgba(251, 146, 60, 0.15);
+  --radius-card: 1.5rem;
+  --radius-inner: 1rem;
+  --radius-btn: 9999px;
+  --shadow-card: 0 14px 32px -12px rgba(0, 0, 0, 0.5), 0 3px 0 0 #282c52;
 }
 
-body {
-  background-color: #050811;
-  color: #f1f5f9;
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+/* 3. DEVELOPERS + LIGHT (Swiss Blueprint Laboratory) */
+.arena-shell[data-persona="developers"][data-theme="light"] {
+  color-scheme: light;
+  --bg: #f1f5f9;
+  --bg-nav: rgba(241, 245, 249, 0.9);
+  --bg-pattern:
+    linear-gradient(to right, rgba(148, 163, 184, 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+  --bg-pattern-size: 28px 28px;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --surface-3: #e2e8f0;
+  --fg: #0f172a;
+  --fg-secondary: #334155;
+  --fg-muted: #526075;
+  --border: #cbd5e1;
+  --border-strong: #94a3b8;
+  --brand: #4f46e5;
+  --brand-fg: #ffffff;
+  --brand-soft: rgba(79, 70, 229, 0.1);
+  --accent-chip: #0284c7;
+  --accent-chip-soft: rgba(2, 132, 199, 0.1);
+  --radius-card: 0.625rem;
+  --radius-inner: 0.375rem;
+  --radius-btn: 0.5rem;
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 
-/* Custom subtle scrollbars inside telemetry & output panels */
+/* 4. DEVELOPERS + DARK (Obsidian Telemetry HUD) */
+.arena-shell[data-persona="developers"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #050811;
+  --bg-nav: rgba(5, 8, 17, 0.88);
+  --bg-pattern:
+    linear-gradient(to right, rgba(51, 65, 85, 0.18) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(51, 65, 85, 0.18) 1px, transparent 1px);
+  --bg-pattern-size: 28px 28px;
+  --surface: #0c1222;
+  --surface-2: #070b15;
+  --surface-3: #162038;
+  --fg: #f1f5f9;
+  --fg-secondary: #cbd5e1;
+  --fg-muted: #8b9bb4;
+  --border: #1e293b;
+  --border-strong: #334155;
+  --brand: #6366f1;
+  --brand-fg: #ffffff;
+  --brand-soft: rgba(99, 102, 241, 0.18);
+  --accent-chip: #38bdf8;
+  --accent-chip-soft: rgba(56, 189, 248, 0.14);
+  --radius-card: 0.625rem;
+  --radius-inner: 0.375rem;
+  --radius-btn: 0.5rem;
+  --shadow-card: 0 4px 20px -6px rgba(0, 0, 0, 0.6);
+}
+
+/* Reusable token utility classes */
+.arena-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  transition: transform 180ms ease, border-color 180ms ease, background-color 200ms ease, box-shadow 200ms ease;
+}
+
+.arena-shell[data-persona="builders"] .arena-card-hover:hover {
+  transform: translateY(-2px);
+}
+
+.arena-well {
+  background-color: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-inner);
+}
+
+.arena-btn-radius {
+  border-radius: var(--radius-btn);
+}
+
+/* Accessible keyboard focus rings (ui-ux-pro-max checklist) */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* Subtle custom scrollbars adapting to theme */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.5);
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(71, 85, 105, 0.6);
+  background: rgba(120, 130, 150, 0.4);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.85);
+  background: rgba(120, 130, 150, 0.7);
 }

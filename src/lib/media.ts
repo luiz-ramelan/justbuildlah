@@ -275,8 +275,38 @@ export function encodeMonoWavAttachment(
   };
 }
 
-export async function loadSampleVoiceClipAttachment(): Promise<AttachedAudio> {
-  const res = await fetch('/samples/oncall-voice.wav');
+/**
+ * Loads the real bundled fridge photo (/samples/fridge-leftovers.jpg) for Builders Preset 1.
+ */
+export async function loadSampleFridgeAttachment(): Promise<AttachedImage> {
+  const res = await fetch('/samples/fridge-leftovers.jpg');
+  if (!res.ok) throw new Error('Failed to load bundled fridge photo');
+  const buf = await res.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  const base64 = btoa(binary);
+  const previewUrl = `data:image/jpeg;base64,${base64}`;
+
+  return {
+    mimeType: 'image/jpeg',
+    base64,
+    previewUrl,
+    label: 'fridge-leftovers.jpg',
+  };
+}
+
+export async function loadSampleVoiceClipAttachment(
+  variant: 'oncall_voice' | 'weekend_voice' = 'oncall_voice'
+): Promise<AttachedAudio> {
+  const filePath =
+    variant === 'weekend_voice'
+      ? '/samples/builders-voice.wav'
+      : '/samples/oncall-voice.wav';
+  const res = await fetch(filePath);
   if (!res.ok) throw new Error('Failed to load bundled sample voice clip');
   const buf = await res.arrayBuffer();
   const bytes = new Uint8Array(buf);
@@ -288,7 +318,6 @@ export async function loadSampleVoiceClipAttachment(): Promise<AttachedAudio> {
   const base64 = btoa(binary);
   const blob = new Blob([buf], { type: 'audio/wav' });
   const audioUrl = URL.createObjectURL(blob);
-  // Estimate duration from 16kHz 16-bit mono WAV header (bytes - 44) / 32000
   const durationSec = Math.max(1, Number(((buf.byteLength - 44) / 32000).toFixed(1)));
 
   return {
@@ -296,6 +325,9 @@ export async function loadSampleVoiceClipAttachment(): Promise<AttachedAudio> {
     base64,
     audioUrl,
     durationSec,
-    label: 'oncall-incident-sg.wav',
+    label:
+      variant === 'weekend_voice'
+        ? 'saturday-marina-bay-memo.wav'
+        : 'oncall-incident-sg.wav',
   };
 }
