@@ -56,6 +56,23 @@ test('Receipt Audit preset ground-truth math holds', () => {
   assert.equal(Number((printedTotal - computedTotal).toFixed(2)), 2.0);
 });
 
+test('Builders Group Bill Split preset math holds', () => {
+  const sharedFourWays = (84 + 48 + 20) / 4; // $38 each
+  const pastriesThreeWays = 36 / 3; // $12 each for Maya, Liam, Chloe
+  assert.equal(sharedFourWays, 38);
+  assert.equal(sharedFourWays + pastriesThreeWays, 50);
+  // Total paid: 84 + 48 + 36 + 20 = 188; Total owed: 50*3 + 38 = 188
+  assert.equal(84 + 48 + 36 + 20, 50 * 3 + 38);
+});
+
+test('HTML preview extractor strips markdown fences and detects completeness', () => {
+  const raw = 'Here is your page:\n```html\n<!DOCTYPE html><html><head><title>Bakery</title></head><body><h1>Crust</h1></body></html>\n```';
+  const fenced = raw.match(/```(?:html|htm)?\s*\n([\s\S]*?)```/i);
+  assert.ok(fenced && fenced[1]);
+  assert.ok(fenced[1].includes('<!DOCTYPE html>'));
+  assert.ok(/<\/html\s*>/i.test(fenced[1]));
+});
+
 test('Security hygiene: .gitignore and .dockerignore protect .env.local', () => {
   const root = process.cwd();
   const gitignore = readFileSync(resolve(root, '.gitignore'), 'utf8');
@@ -63,4 +80,6 @@ test('Security hygiene: .gitignore and .dockerignore protect .env.local', () => 
   assert.match(gitignore, /\.env\.\*/);
   assert.match(dockerignore, /\.env\.\*/);
   assert.ok(existsSync(resolve(root, 'public/samples/oncall-voice.wav')));
+  assert.ok(existsSync(resolve(root, 'public/samples/builders-voice.wav')));
+  assert.ok(existsSync(resolve(root, 'public/samples/fridge-leftovers.jpg')));
 });

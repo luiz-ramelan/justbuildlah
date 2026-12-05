@@ -60,6 +60,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     `User Prompt:\n${payload.prompt}`,
     payload.outputContract === 'json_schema' && payload.expectedSchemaText
       ? `Target JSON Schema:\n${payload.expectedSchemaText}`
+      : payload.outputContract === 'html_preview'
+      ? `Output Mode: Complete Single-File Interactive HTML/CSS/JS Web UI (penalize truncated HTML missing </html>, broken external dependencies, or opacity:0 scroll-reveal traps; reward rich warm artisanal craft, inline SVG/layout polish, and interactive JS controls).`
       : `Output Mode: Freeform`,
     `\nModel Submissions & Telemetry:\n${candidateSummary}`,
     `\nScore every lane from 1 to 10 on accuracy, completeness, instructionFollowing, and overall.`,

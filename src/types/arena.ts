@@ -1,10 +1,12 @@
 export type ArenaPersonaMode = 'builders' | 'developers';
 
+export type ThemeMode = 'dark' | 'light';
+
 export type ThinkingLevel = 'LOW' | 'MEDIUM' | 'HIGH';
 
-export type OutputContractMode = 'freeform' | 'json_schema';
+export type OutputContractMode = 'freeform' | 'json_schema' | 'html_preview';
 
-export type LaneKey = 'helium' | 'hydrogen' | 'neon' | 'carbon';
+export type LaneKey = 'flash' | 'hydrogen' | 'neon' | 'carbon';
 
 export type LaneStatus =
   | 'idle'
@@ -32,10 +34,10 @@ export interface PricingRates {
 export interface ModelLaneConfig {
   key: LaneKey;
   defaultModelId: string;
-  elementName: string;
-  elementSymbol: string;
-  atomicNumber: number;
-  mascotName: string;
+  name: string;
+  symbol: string;
+  atomicNumber?: number;
+  colorName: 'Blue' | 'Green' | 'Yellow' | 'Red';
   displayName: string;
   roleLabel: string;
   tagline: string;

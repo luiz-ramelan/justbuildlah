@@ -14,7 +14,10 @@ export async function GET(): Promise<Response> {
     service: 'gemini-arena',
     hasServerApiKey,
     lanes: {
-      helium: process.env.GEMINI_MODEL_HELIUM || MODEL_LANES.helium.defaultModelId,
+      flash:
+        process.env.GEMINI_MODEL_FLASH ||
+        process.env.GEMINI_MODEL_HELIUM ||
+        MODEL_LANES.flash.defaultModelId,
       hydrogen:
         process.env.GEMINI_MODEL_HYDROGEN || MODEL_LANES.hydrogen.defaultModelId,
       neon: process.env.GEMINI_MODEL_NEON || MODEL_LANES.neon.defaultModelId,

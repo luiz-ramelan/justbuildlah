@@ -1,21 +1,27 @@
 import { LaneKey, ModelLaneConfig, DeveloperParams, PricingRates } from '@/types/arena';
 
-export const LANE_ORDER: LaneKey[] = ['helium', 'hydrogen', 'neon', 'carbon'];
+export const LANE_ORDER: LaneKey[] = ['flash', 'hydrogen', 'neon', 'carbon'];
 
+/**
+ * Official Google Gemini 4-Color Brand Palette:
+ * - Blue   (#4285F4) → Flash
+ * - Green  (#34A853) → Hydrogen
+ * - Yellow (#FBBC04) → Neon
+ * - Red    (#EA4335) → Carbon
+ */
 export const MODEL_LANES: Record<LaneKey, ModelLaneConfig> = {
-  helium: {
-    key: 'helium',
+  flash: {
+    key: 'flash',
     defaultModelId: 'gemini-3.5-flash-lite',
-    elementName: 'Helium',
-    elementSymbol: 'He',
-    atomicNumber: 2,
-    mascotName: 'Zip',
+    name: 'Flash',
+    symbol: '⚡',
+    colorName: 'Blue',
     displayName: 'Gemini 3.5 Flash-Lite',
     roleLabel: 'Zero-Thinking Baseline',
-    tagline: 'Instant non-thinking courier — ultra-low latency & cost floor',
+    tagline: 'Instant non-thinking baseline — ultra-low latency & cost floor',
     supportsThinking: false,
-    accentHex: '#38bdf8',
-    secondaryHex: '#0284c7',
+    accentHex: '#4285F4',
+    secondaryHex: '#1967D2',
     defaultPricing: {
       inputTextPer1M: 0.10,
       inputMediaPer1M: 0.10,
@@ -25,16 +31,16 @@ export const MODEL_LANES: Record<LaneKey, ModelLaneConfig> = {
   hydrogen: {
     key: 'hydrogen',
     defaultModelId: 'gemini-4-hydrogen',
-    elementName: 'Hydrogen',
-    elementSymbol: 'H',
+    name: 'Hydrogen',
+    symbol: 'H',
     atomicNumber: 1,
-    mascotName: 'Hydro',
+    colorName: 'Green',
     displayName: 'Gemini 4 Hydrogen',
     roleLabel: 'Fast Thinking Lightweight',
-    tagline: 'Ultralight Gemini 4 reasoning atom — fast thought-to-answer speed',
+    tagline: 'Rapid Gemini 4 execution — lightweight reasoning with swift turnaround',
     supportsThinking: true,
-    accentHex: '#34d399',
-    secondaryHex: '#059669',
+    accentHex: '#34A853',
+    secondaryHex: '#188038',
     defaultPricing: {
       inputTextPer1M: 0.25,
       inputMediaPer1M: 0.30,
@@ -44,16 +50,16 @@ export const MODEL_LANES: Record<LaneKey, ModelLaneConfig> = {
   neon: {
     key: 'neon',
     defaultModelId: 'gemini-4-neon',
-    elementName: 'Neon',
-    elementSymbol: 'Ne',
+    name: 'Neon',
+    symbol: 'Ne',
     atomicNumber: 10,
-    mascotName: 'Pulse',
+    colorName: 'Yellow',
     displayName: 'Gemini 4 Neon',
     roleLabel: 'Balanced Multimodal Workhorse',
-    tagline: 'Electric plasma synth-bot — sweet spot for multimodal & JSON rigor',
+    tagline: 'Frontier multimodal balance — adjustable thinking for creative & structured tasks',
     supportsThinking: true,
-    accentHex: '#c084fc',
-    secondaryHex: '#9333ea',
+    accentHex: '#FBBC04',
+    secondaryHex: '#E37400',
     defaultPricing: {
       inputTextPer1M: 0.80,
       inputMediaPer1M: 1.00,
@@ -63,16 +69,16 @@ export const MODEL_LANES: Record<LaneKey, ModelLaneConfig> = {
   carbon: {
     key: 'carbon',
     defaultModelId: 'gemini-4-carbon',
-    elementName: 'Carbon',
-    elementSymbol: 'C',
+    name: 'Carbon',
+    symbol: 'C',
     atomicNumber: 6,
-    mascotName: 'Titan',
+    colorName: 'Red',
     displayName: 'Gemini 4 Carbon',
     roleLabel: 'Flagship Deep Reasoning',
-    tagline: 'Diamond-core golem — catches subtle visual, math & SLA edge cases',
+    tagline: 'Strongest Gemini 4 reasoning — catches subtle visual, math & SLA edge cases',
     supportsThinking: true,
-    accentHex: '#fbbf24',
-    secondaryHex: '#d97706',
+    accentHex: '#EA4335',
+    secondaryHex: '#C5221F',
     defaultPricing: {
       inputTextPer1M: 2.50,
       inputMediaPer1M: 3.00,
@@ -82,7 +88,7 @@ export const MODEL_LANES: Record<LaneKey, ModelLaneConfig> = {
 };
 
 export const DEFAULT_PRICING_MAP: Record<LaneKey, PricingRates> = {
-  helium: { ...MODEL_LANES.helium.defaultPricing },
+  flash: { ...MODEL_LANES.flash.defaultPricing },
   hydrogen: { ...MODEL_LANES.hydrogen.defaultPricing },
   neon: { ...MODEL_LANES.neon.defaultPricing },
   carbon: { ...MODEL_LANES.carbon.defaultPricing },
@@ -95,7 +101,7 @@ export const DEFAULT_DEVELOPER_PARAMS: DeveloperParams = {
   topP: 0.95,
   maxOutputTokens: 4096,
   systemInstruction:
-    'You are an accurate, concise engineering assistant. Follow output formatting instructions strictly.',
+    'You are an accurate, concise assistant. Follow formatting instructions strictly.',
   outputContract: 'freeform',
   jsonSchemaText: JSON.stringify(
     {

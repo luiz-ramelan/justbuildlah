@@ -48,64 +48,50 @@ export function DeveloperParamsDrawer({
   })();
 
   return (
-    <div className="rounded-2xl border border-indigo-500/30 bg-slate-900/80 backdrop-blur-md p-4 space-y-4 shadow-lg">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+    <div className="arena-card p-4 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
         <div className="flex items-center gap-2">
-          <Sliders className="w-4 h-4 text-indigo-400" />
-          <span className="text-xs font-semibold uppercase tracking-wider text-indigo-300">
+          <Sliders className="w-4 h-4 text-[var(--brand)]" />
+          <span className="text-xs font-bold uppercase tracking-wider font-mono text-[var(--fg)]">
             Developers Benchmark Controls
           </span>
-          <span className="text-[11px] text-slate-400 hidden sm:inline">
-            Live API parameters applied across lanes
+          <span className="text-[11px] text-[var(--fg-muted)] hidden sm:inline">
+            Live API config applied across all 4 streams
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 text-xs">
-          <button
-            type="button"
-            onClick={() => setActiveTab('sampling')}
-            className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
-              activeTab === 'sampling'
-                ? 'bg-indigo-500/25 text-indigo-200 border border-indigo-400/40'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Reasoning &amp; SLA
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('contract')}
-            className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
-              activeTab === 'contract'
-                ? 'bg-indigo-500/25 text-indigo-200 border border-indigo-400/40'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            System &amp; JSON Schema
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('pricing')}
-            className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
-              activeTab === 'pricing'
-                ? 'bg-indigo-500/25 text-indigo-200 border border-indigo-400/40'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Pricing &amp; Key
-          </button>
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          {(['sampling', 'contract', 'pricing'] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setActiveTab(tab)}
+              className={`px-2.5 py-1.5 arena-btn-radius font-medium transition cursor-pointer ${
+                activeTab === tab
+                  ? 'bg-[var(--brand)] text-[var(--brand-fg)]'
+                  : 'text-[var(--fg-muted)] hover:text-[var(--fg)] hover:bg-[var(--surface-2)]'
+              }`}
+            >
+              {tab === 'sampling'
+                ? 'Reasoning & SLA'
+                : tab === 'contract'
+                ? 'System & JSON Schema'
+                : 'Pricing & API Key'}
+            </button>
+          ))}
+
           <button
             type="button"
             onClick={() => {
               onChangeParams({ ...DEFAULT_DEVELOPER_PARAMS });
               onChangePricing({
-                helium: { ...DEFAULT_PRICING_MAP.helium },
+                flash: { ...DEFAULT_PRICING_MAP.flash },
                 hydrogen: { ...DEFAULT_PRICING_MAP.hydrogen },
                 neon: { ...DEFAULT_PRICING_MAP.neon },
                 carbon: { ...DEFAULT_PRICING_MAP.carbon },
               });
             }}
-            className="ml-1 inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer"
+            className="ml-1 inline-flex items-center gap-1 px-2.5 py-1.5 arena-btn-radius border border-[var(--border)] text-[var(--fg-secondary)] hover:bg-[var(--surface-2)] cursor-pointer"
             title="Reset benchmark parameters to defaults"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -116,45 +102,43 @@ export function DeveloperParamsDrawer({
 
       {activeTab === 'sampling' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs">
-          {/* Thinking Level */}
           <div className="space-y-1.5">
-            <label className="block text-slate-300 font-medium">
-              Gemini 4 <code className="text-indigo-300">thinkingLevel</code>
+            <label className="block text-[var(--fg-secondary)] font-semibold">
+              Gemini 4 <code className="text-[var(--brand)]">thinkingLevel</code>
             </label>
-            <div className="grid grid-cols-3 gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
+            <div className="grid grid-cols-3 gap-1 arena-well p-1">
               {THINKING_LEVELS.map((lvl) => (
                 <button
                   key={lvl}
                   type="button"
                   onClick={() => onChangeParams({ ...params, thinkingLevel: lvl })}
-                  className={`py-1.5 rounded-md font-mono text-[11px] font-semibold transition cursor-pointer ${
+                  className={`py-1.5 rounded font-mono text-[11px] font-bold transition cursor-pointer ${
                     params.thinkingLevel === lvl
-                      ? 'bg-indigo-600 text-white shadow'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-[var(--brand)] text-[var(--brand-fg)]'
+                      : 'text-[var(--fg-muted)] hover:text-[var(--fg)]'
                   }`}
                 >
                   {lvl}
                 </button>
               ))}
             </div>
-            <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-400 pt-0.5 cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--fg-muted)] pt-0.5 cursor-pointer">
               <input
                 type="checkbox"
                 checked={params.includeThoughts}
                 onChange={(e) =>
                   onChangeParams({ ...params, includeThoughts: e.target.checked })
                 }
-                className="accent-indigo-500"
+                className="accent-indigo-600"
               />
               Stream thought summaries
             </label>
           </div>
 
-          {/* Temperature */}
           <div className="space-y-1.5">
-            <div className="flex justify-between text-slate-300">
-              <span className="font-medium">Temperature</span>
-              <span className="font-mono text-indigo-300">
+            <div className="flex justify-between text-[var(--fg-secondary)]">
+              <span className="font-semibold">Temperature</span>
+              <span className="font-mono font-bold text-[var(--brand)]">
                 {params.temperature.toFixed(2)}
               </span>
             </div>
@@ -167,16 +151,19 @@ export function DeveloperParamsDrawer({
               onChange={(e) =>
                 onChangeParams({ ...params, temperature: Number(e.target.value) })
               }
-              className="w-full accent-indigo-500"
+              className="w-full accent-indigo-600"
             />
-            <p className="text-[11px] text-slate-500">0.0 deterministic → 2.0 creative</p>
+            <p className="text-[11px] text-[var(--fg-muted)]">
+              0.0 deterministic → 2.0 creative
+            </p>
           </div>
 
-          {/* Top-P */}
           <div className="space-y-1.5">
-            <div className="flex justify-between text-slate-300">
-              <span className="font-medium">Top-P</span>
-              <span className="font-mono text-indigo-300">{params.topP.toFixed(2)}</span>
+            <div className="flex justify-between text-[var(--fg-secondary)]">
+              <span className="font-semibold">Top-P</span>
+              <span className="font-mono font-bold text-[var(--brand)]">
+                {params.topP.toFixed(2)}
+              </span>
             </div>
             <input
               type="range"
@@ -187,14 +174,15 @@ export function DeveloperParamsDrawer({
               onChange={(e) =>
                 onChangeParams({ ...params, topP: Number(e.target.value) })
               }
-              className="w-full accent-indigo-500"
+              className="w-full accent-indigo-600"
             />
-            <p className="text-[11px] text-slate-500">Nucleus sampling cutoff</p>
+            <p className="text-[11px] text-[var(--fg-muted)]">Nucleus sampling cutoff</p>
           </div>
 
-          {/* Max Output Tokens */}
           <div className="space-y-1.5">
-            <label className="block text-slate-300 font-medium">Max Output Tokens</label>
+            <label className="block text-[var(--fg-secondary)] font-semibold">
+              Max Output Tokens
+            </label>
             <select
               value={params.maxOutputTokens}
               onChange={(e) =>
@@ -203,7 +191,7 @@ export function DeveloperParamsDrawer({
                   maxOutputTokens: Number(e.target.value),
                 })
               }
-              className="w-full rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-2 text-slate-200 font-mono"
+              className="w-full arena-well px-2.5 py-2 text-[var(--fg)] font-mono"
             >
               <option value={512}>512</option>
               <option value={1024}>1,024</option>
@@ -211,19 +199,22 @@ export function DeveloperParamsDrawer({
               <option value={4096}>4,096</option>
               <option value={8192}>8,192</option>
               <option value={16384}>16,384</option>
+              <option value={24576}>24,576 (Web UI)</option>
+              <option value={32768}>32,768 (Max)</option>
             </select>
-            <p className="text-[11px] text-slate-500">Includes thinking budget</p>
+            <p className="text-[11px] text-[var(--fg-muted)]">Includes thinking budget</p>
           </div>
 
-          {/* SLA Thresholds */}
           <div className="space-y-1.5">
-            <div className="flex items-center gap-1 text-amber-300 font-medium">
+            <div className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
               <ShieldAlert className="w-3.5 h-3.5" />
               <span>SLA Guardrails</span>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               <div>
-                <span className="block text-[10px] text-slate-400">Max Latency (ms)</span>
+                <span className="block text-[10px] text-[var(--fg-muted)]">
+                  Max Latency (ms)
+                </span>
                 <input
                   type="number"
                   min={500}
@@ -235,11 +226,11 @@ export function DeveloperParamsDrawer({
                       slaMaxLatencyMs: Math.max(200, Number(e.target.value)),
                     })
                   }
-                  className="w-full rounded-md bg-slate-950 border border-slate-800 px-2 py-1 font-mono text-slate-200"
+                  className="w-full arena-well px-2 py-1 font-mono text-[var(--fg)]"
                 />
               </div>
               <div>
-                <span className="block text-[10px] text-slate-400">Max $/Run</span>
+                <span className="block text-[10px] text-[var(--fg-muted)]">Max $/Run</span>
                 <input
                   type="number"
                   min={0.0001}
@@ -251,7 +242,7 @@ export function DeveloperParamsDrawer({
                       slaMaxCostUsd: Math.max(0.00001, Number(e.target.value)),
                     })
                   }
-                  className="w-full rounded-md bg-slate-950 border border-slate-800 px-2 py-1 font-mono text-slate-200"
+                  className="w-full arena-well px-2 py-1 font-mono text-[var(--fg)]"
                 />
               </div>
             </div>
@@ -262,8 +253,8 @@ export function DeveloperParamsDrawer({
       {activeTab === 'contract' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
           <div className="space-y-1.5">
-            <label className="block text-slate-300 font-medium">
-              System Instruction (<code className="text-indigo-300">systemInstruction</code>)
+            <label className="block text-[var(--fg-secondary)] font-semibold">
+              System Instruction (<code className="text-[var(--brand)]">systemInstruction</code>)
             </label>
             <textarea
               rows={5}
@@ -271,23 +262,23 @@ export function DeveloperParamsDrawer({
               onChange={(e) =>
                 onChangeParams({ ...params, systemInstruction: e.target.value })
               }
-              className="w-full rounded-lg bg-slate-950 border border-slate-800 p-2.5 text-slate-200 font-mono text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full arena-well p-2.5 text-[var(--fg)] font-mono text-xs"
               placeholder="Optional system instruction..."
             />
           </div>
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-slate-300 font-medium">
-                Target JSON Schema (<code className="text-indigo-300">responseSchema</code>)
+              <label className="text-[var(--fg-secondary)] font-semibold">
+                Target JSON Schema (<code className="text-[var(--brand)]">responseSchema</code>)
               </label>
               <span
                 className={`text-[11px] font-mono px-2 py-0.5 rounded ${
                   params.outputContract !== 'json_schema'
-                    ? 'bg-slate-800 text-slate-400'
+                    ? 'bg-[var(--surface-3)] text-[var(--fg-muted)]'
                     : schemaIsValidJson
-                    ? 'bg-emerald-500/20 text-emerald-300'
-                    : 'bg-rose-500/20 text-rose-300'
+                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                    : 'bg-rose-500/15 text-rose-600 dark:text-rose-300'
                 }`}
               >
                 {params.outputContract !== 'json_schema'
@@ -307,7 +298,7 @@ export function DeveloperParamsDrawer({
                   jsonSchemaText: e.target.value,
                 })
               }
-              className="w-full rounded-lg bg-slate-950 border border-slate-800 p-2.5 text-slate-200 font-mono text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full arena-well p-2.5 text-[var(--fg)] font-mono text-xs"
             />
           </div>
         </div>
@@ -315,10 +306,10 @@ export function DeveloperParamsDrawer({
 
       {activeTab === 'pricing' && (
         <div className="space-y-3 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-slate-400">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[var(--fg-muted)]">
             <span className="inline-flex items-center gap-1.5">
-              <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
-              Configurable Reference Tier Rates (USD per 1M tokens — edit to match your enterprise contract):
+              <DollarSign className="w-3.5 h-3.5 text-emerald-500" />
+              Configurable Reference Tier Rates (USD per 1M tokens — edit to match your API contract):
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -326,22 +317,24 @@ export function DeveloperParamsDrawer({
               const cfg = MODEL_LANES[k];
               const rates = pricingMap[k];
               return (
-                <div
-                  key={k}
-                  className="rounded-xl border border-slate-800 bg-slate-950/90 p-2.5 space-y-2"
-                >
-                  <div className="font-semibold text-slate-200 flex items-center justify-between">
-                    <span>{cfg.displayName}</span>
+                <div key={k} className="arena-well p-2.5 space-y-2">
+                  <div className="font-semibold text-[var(--fg)] flex items-center justify-between">
+                    <span>{cfg.name}</span>
                     <span
-                      className="text-[10px] px-1.5 py-0.5 rounded font-mono"
-                      style={{ backgroundColor: `${cfg.accentHex}22`, color: cfg.accentHex }}
+                      className="text-[10px] px-1.5 py-0.5 rounded font-mono font-bold"
+                      style={{
+                        backgroundColor: `${cfg.accentHex}22`,
+                        color: cfg.secondaryHex,
+                      }}
                     >
-                      {cfg.elementSymbol}
+                      {cfg.symbol}
                     </span>
                   </div>
                   <div className="grid grid-cols-3 gap-1.5">
                     <label className="block">
-                      <span className="text-[10px] text-slate-400 block">Text/1M</span>
+                      <span className="text-[10px] text-[var(--fg-muted)] block">
+                        Text/1M
+                      </span>
                       <input
                         type="number"
                         step={0.05}
@@ -353,11 +346,13 @@ export function DeveloperParamsDrawer({
                             [k]: { ...rates, inputTextPer1M: Number(e.target.value) },
                           })
                         }
-                        className="w-full rounded bg-slate-900 border border-slate-800 px-1.5 py-1 font-mono text-slate-200"
+                        className="w-full rounded bg-[var(--surface)] border border-[var(--border)] px-1.5 py-1 font-mono text-[var(--fg)]"
                       />
                     </label>
                     <label className="block">
-                      <span className="text-[10px] text-slate-400 block">Media/1M</span>
+                      <span className="text-[10px] text-[var(--fg-muted)] block">
+                        Media/1M
+                      </span>
                       <input
                         type="number"
                         step={0.05}
@@ -369,11 +364,13 @@ export function DeveloperParamsDrawer({
                             [k]: { ...rates, inputMediaPer1M: Number(e.target.value) },
                           })
                         }
-                        className="w-full rounded bg-slate-900 border border-slate-800 px-1.5 py-1 font-mono text-slate-200"
+                        className="w-full rounded bg-[var(--surface)] border border-[var(--border)] px-1.5 py-1 font-mono text-[var(--fg)]"
                       />
                     </label>
                     <label className="block">
-                      <span className="text-[10px] text-slate-400 block">Out+Thk/1M</span>
+                      <span className="text-[10px] text-[var(--fg-muted)] block">
+                        Out+Thk/1M
+                      </span>
                       <input
                         type="number"
                         step={0.1}
@@ -385,7 +382,7 @@ export function DeveloperParamsDrawer({
                             [k]: { ...rates, outputPer1M: Number(e.target.value) },
                           })
                         }
-                        className="w-full rounded bg-slate-900 border border-slate-800 px-1.5 py-1 font-mono text-slate-200"
+                        className="w-full rounded bg-[var(--surface)] border border-[var(--border)] px-1.5 py-1 font-mono text-[var(--fg)]"
                       />
                     </label>
                   </div>
@@ -394,18 +391,18 @@ export function DeveloperParamsDrawer({
             })}
           </div>
 
-          {/* Optional BYOK override */}
-          <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-800/80">
-            <KeyRound className="w-3.5 h-3.5 text-slate-400" />
-            <span className="text-slate-400">
-              Optional Session API Key Override (uses server <code className="text-slate-300">GEMINI_API_KEY</code> when blank):
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border)]">
+            <KeyRound className="w-3.5 h-3.5 text-[var(--fg-muted)]" />
+            <span className="text-[var(--fg-muted)]">
+              Optional Session API Key Override (uses server{' '}
+              <code className="text-[var(--fg)]">GEMINI_API_KEY</code> when blank):
             </span>
             <input
               type="password"
               value={byokKey}
               onChange={(e) => onChangeByokKey(e.target.value)}
               placeholder="Leave blank to use Cloud Run / .env.local key"
-              className="flex-1 min-w-[220px] rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-1 font-mono text-slate-200"
+              className="flex-1 min-w-[220px] arena-well px-2.5 py-1 font-mono text-[var(--fg)]"
             />
           </div>
         </div>

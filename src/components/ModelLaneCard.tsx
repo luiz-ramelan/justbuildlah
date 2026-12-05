@@ -5,11 +5,14 @@ import {
   ArenaPersonaMode,
   JudgeLaneScore,
   LaneBadge,
+  LaneKey,
   LaneRuntimeState,
   ModelLaneConfig,
   OutputContractMode,
 } from '@/types/arena';
 import { ElementMascot } from './ElementMascot';
+import { RichOutputView } from './RichOutputView';
+import { HtmlLivePreview } from './HtmlLivePreview';
 import { formatDurationMs, formatUsd } from '@/lib/pricing';
 import {
   AlertTriangle,
@@ -19,6 +22,7 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  Sparkles,
   ThumbsUp,
   XCircle,
   Zap,
@@ -31,35 +35,56 @@ interface ModelLaneCardProps {
   outputContract: OutputContractMode;
   judgeScore?: JudgeLaneScore;
   onToggleUserPick: () => void;
+  onOpenHtmlFullscreen?: () => void;
 }
 
-const BADGE_META: Record<
-  LaneBadge,
-  { label: string; className: string }
-> = {
+const MASCOT_QUIPS: Record<LaneKey, string[]> = {
+  flash: [
+    ' Blink and you missed me! Zero thinking delay!',
+    ' Need a quick draft? I cost pennies per thousand runs!',
+    ' Gemini Blue speedster—instant answers on tap!',
+  ],
+  hydrogen: [
+    ' One proton, maximum hustle—fast Gemini 4 reasoning!',
+    ' Gemini Green boosters primed—great balance of speed and smarts!',
+    ' Lightweight Gemini 4 atom, heavyweight everyday helper!',
+  ],
+  neon: [
+    ' Gemini Yellow glow—ready for tricky photos & plans!',
+    ' Sweet-spot creative power with adjustable thinking!',
+    ' Multimodal tasks and creative remixes are my jam!',
+  ],
+  carbon: [
+    ' Gemini Red diamond focus. No detail escapes my facets.',
+    ' Give me your hardest riddles, math traps, and audits.',
+    ' Measure twice, reason deeply, answer once.',
+  ],
+};
+
+const BADGE_META: Record<LaneBadge, { label: string; tone: string }> = {
   best_value: {
     label: '🏆 Best Value',
-    className: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50',
+    tone: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/40',
   },
   highest_quality: {
     label: '👑 Top Quality',
-    className: 'bg-amber-500/20 text-amber-200 border-amber-400/50',
+    tone: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40',
   },
   fastest: {
     label: '⚡ Fastest',
-    className: 'bg-sky-500/20 text-sky-200 border-sky-400/50',
+    tone: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/40',
   },
   cheapest: {
     label: '💰 Lowest Cost',
-    className: 'bg-teal-500/20 text-teal-200 border-teal-400/50',
+    tone: 'bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/40',
   },
   sla_breach: {
     label: '⚠️ SLA Breach',
-    className: 'bg-amber-500/20 text-amber-300 border-amber-500/50',
+    tone: 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/50',
   },
   user_pick: {
-    label: '★ Your Pick',
-    className: 'bg-fuchsia-500/25 text-fuchsia-200 border-fuchsia-400/50',
+    label: '★ Favorite',
+    tone: 'bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300 border-fuchsia-500/40',
   },
 };
 
@@ -70,15 +95,14 @@ export function ModelLaneCard({
   outputContract,
   judgeScore,
   onToggleUserPick,
+  onOpenHtmlFullscreen,
 }: ModelLaneCardProps) {
   const [showThoughts, setShowThoughts] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [pokeCount, setPokeCount] = useState(0);
 
-  const { status, metrics, tokens } = {
-    status: state.status,
-    metrics: state.metrics,
-    tokens: state.metrics.tokens,
-  };
+  const { status, metrics } = state;
+  const tokens = metrics.tokens;
 
   const slaBreached =
     personaMode === 'developers' &&
@@ -87,8 +111,7 @@ export function ModelLaneCard({
   const isWinner = state.badges.includes('best_value');
   const isUserPick = state.badges.includes('user_pick');
 
-  // Pretty-format JSON output when valid
-  const formattedOutput = (() => {
+  const copyPayload = (() => {
     if (!state.outputText) return '';
     if (outputContract === 'json_schema') {
       try {
@@ -104,21 +127,26 @@ export function ModelLaneCard({
     return state.outputText;
   })();
 
-  // Live status / thought cloud message
   const liveBubbleText = (() => {
+    if (pokeCount > 0 && status === 'idle') {
+      const quips = MASCOT_QUIPS[config.key];
+      return `✨${quips[(pokeCount - 1) % quips.length]}`;
+    }
     if (status === 'idle') return config.tagline;
-    if (status === 'listening') return 'Listening to multimodal input...';
+    if (status === 'listening') return '🎙️ Ears perked—listening to your voice note...';
     if (status === 'thinking') {
       if (state.thoughtText.trim()) {
         const tail = state.thoughtText.trim().slice(-140);
         return `💭 ${tail}`;
       }
       return config.supportsThinking
-        ? 'Reasoning through problem...'
-        : 'Generating response...';
+        ? 'Thinking carefully step-by-step...'
+        : 'Drafting answer right away...';
     }
     if (status === 'streaming') {
-      return `Streaming answer tokens...`;
+      return personaMode === 'builders'
+        ? '✍️ Writing out your answer live!'
+        : 'Streaming candidate tokens...';
     }
     if (status === 'schema_fail') {
       return `Schema check failed: ${state.schemaCheck.errors[0] || 'Invalid JSON'}`;
@@ -126,14 +154,23 @@ export function ModelLaneCard({
     if (status === 'error') {
       return state.errorMessage || 'Request failed';
     }
-    return `Completed in ${formatDurationMs(metrics.totalMs)} (${
-      metrics.tokensPerSec ? `${metrics.tokensPerSec} tok/s` : 'done'
-    })`;
+    if (personaMode === 'builders' && pokeCount > 0) {
+      const quips = MASCOT_QUIPS[config.key];
+      return `✨${quips[(pokeCount - 1) % quips.length]}`;
+    }
+    return personaMode === 'builders'
+      ? `Done in ${formatDurationMs(metrics.totalMs)}! Tap ${config.name} to say hi.`
+      : `Completed in ${formatDurationMs(metrics.totalMs)} (${
+          metrics.tokensPerSec ? `${metrics.tokensPerSec} tok/s` : 'done'
+        })`;
   })();
 
-  const costPer100k = metrics.estimatedCostUsd * 100_000;
+  // Everyday Builders cost framing: how many runs you get per $1
+  const runsPerDollar =
+    metrics.estimatedCostUsd > 0
+      ? Math.max(1, Math.round(1 / metrics.estimatedCostUsd))
+      : null;
 
-  // Think vs Stream percentage bar for Developers mode
   const thinkPct =
     metrics.totalMs && metrics.thinkDurationMs
       ? Math.min(95, Math.max(5, (metrics.thinkDurationMs / metrics.totalMs) * 100))
@@ -141,61 +178,63 @@ export function ModelLaneCard({
 
   return (
     <article
-      className={`flex flex-col rounded-2xl border bg-slate-900/85 backdrop-blur-md transition-all duration-300 overflow-hidden ${
+      className={`arena-card arena-card-hover flex flex-col overflow-hidden ${
         isWinner
-          ? 'border-emerald-400/70 shadow-lg shadow-emerald-500/15'
+          ? '!border-emerald-500 ring-2 ring-emerald-500/20'
           : status === 'schema_fail' || status === 'error'
-          ? 'border-rose-500/60'
+          ? '!border-rose-500/70'
           : slaBreached
-          ? 'border-amber-500/60'
-          : 'border-slate-800/90 hover:border-slate-700'
+          ? '!border-amber-500/70'
+          : ''
       }`}
     >
-      {/* Top Elemental Accent Bar */}
+      {/* Top Elemental Accent Strip */}
       <div
-        className="h-1 w-full"
+        className={personaMode === 'builders' ? 'h-2 w-full' : 'h-1 w-full'}
         style={{
           background: `linear-gradient(90deg, ${config.accentHex}, ${config.secondaryHex})`,
         }}
       />
 
-      {/* Header + Periodic Element Tile */}
+      {/* Header */}
       <div className="p-3.5 pb-2 flex items-start justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <div
-            className="w-10 h-10 rounded-xl border flex flex-col items-center justify-center shrink-0 font-mono"
+            className="w-10 h-10 arena-btn-radius border flex flex-col items-center justify-center shrink-0 font-mono"
             style={{
-              borderColor: `${config.accentHex}66`,
-              backgroundColor: `${config.accentHex}18`,
-              color: config.accentHex,
+              borderColor: `${config.accentHex}80`,
+              backgroundColor: `${config.accentHex}1c`,
+              color: config.secondaryHex,
             }}
           >
-            <span className="text-[9px] leading-none opacity-80">
-              {config.atomicNumber}
-            </span>
+            {config.atomicNumber !== undefined && (
+              <span className="text-[9px] leading-none font-bold opacity-80">
+                {config.atomicNumber}
+              </span>
+            )}
             <span className="text-sm font-extrabold leading-tight">
-              {config.elementSymbol}
+              {config.symbol}
             </span>
           </div>
+
           <div className="min-w-0">
-            <h2 className="text-sm font-bold text-slate-100 truncate">
-              {config.elementName}{' '}
-              <span className="text-slate-400 font-normal">
-                · {config.mascotName}
-              </span>
+            <h2 className="text-sm font-extrabold text-[var(--fg)] truncate">
+              {config.name}
             </h2>
-            <p className="text-[11px] font-mono text-slate-400 truncate">
-              {state.resolvedModelId}
+            <p className="text-[11px] font-mono text-[var(--fg-muted)] truncate">
+              {personaMode === 'builders' ? config.roleLabel : state.resolvedModelId}
             </p>
           </div>
         </div>
 
-        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-800/90 text-slate-300 border border-slate-700/80 shrink-0">
-          {config.roleLabel}
-        </span>
+        {personaMode === 'developers' && (
+          <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded bg-[var(--surface-2)] text-[var(--fg-secondary)] border border-[var(--border)] shrink-0">
+            {config.supportsThinking ? 'THINKING' : 'BASELINE'}
+          </span>
+        )}
       </div>
 
-      {/* Earned Badges Strip */}
+      {/* Earned Award Badges */}
       {state.badges.length > 0 && (
         <div className="px-3.5 pb-1 flex flex-wrap gap-1">
           {state.badges.map((b) => {
@@ -204,7 +243,7 @@ export function ModelLaneCard({
             return (
               <span
                 key={b}
-                className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${meta.className}`}
+                className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${meta.tone}`}
               >
                 {meta.label}
               </span>
@@ -213,7 +252,7 @@ export function ModelLaneCard({
         </div>
       )}
 
-      {/* Cartoon Mascot Stage + Live Thought/Status Bubble */}
+      {/* Mascot Stage + Speech/Thought Bubble */}
       <div className="px-3.5 py-2 flex items-center gap-3">
         <ElementMascot
           laneKey={config.key}
@@ -221,98 +260,108 @@ export function ModelLaneCard({
           accentHex={config.accentHex}
           badges={state.badges}
           slaBreached={slaBreached}
+          pokeCount={pokeCount}
+          onPoke={() => setPokeCount((c) => c + 1)}
         />
 
         <div
-          className={`relative flex-1 min-w-0 rounded-xl border p-2.5 text-xs leading-snug ${
+          className={`arena-well relative flex-1 min-w-0 p-2.5 text-xs leading-snug ${
             status === 'thinking'
-              ? 'border-indigo-400/40 bg-indigo-950/35 text-indigo-100'
+              ? '!border-indigo-400/50 bg-indigo-500/10'
               : status === 'schema_fail' || status === 'error'
-              ? 'border-rose-500/40 bg-rose-950/35 text-rose-200'
-              : 'border-slate-800 bg-slate-950/75 text-slate-300'
+              ? '!border-rose-500/50 bg-rose-500/10'
+              : ''
           }`}
         >
-          <p className="line-clamp-3 break-words text-[11px]">{liveBubbleText}</p>
+          <p className="line-clamp-3 break-words text-[11px] text-[var(--fg-secondary)]">
+            {liveBubbleText}
+          </p>
         </div>
       </div>
 
-      {/* === BUILDERS MODE TELEMETRY (3 Crisp KPIs) === */}
+      {/* === BUILDERS MODE FRIENDLY METRICS === */}
       {personaMode === 'builders' ? (
-        <div className="px-3.5 py-2 grid grid-cols-3 gap-1.5 text-center">
-          <div className="rounded-lg bg-slate-950/80 border border-slate-800/90 p-2">
-            <div className="text-[10px] text-slate-400">Time</div>
-            <div className="text-xs font-bold font-mono text-slate-100">
+        <div className="px-3.5 py-2 grid grid-cols-3 gap-2 text-center">
+          <div className="arena-well p-2">
+            <div className="text-[10px] font-semibold text-[var(--fg-muted)]">
+              Speed
+            </div>
+            <div className="text-xs font-extrabold text-[var(--fg)]">
               {formatDurationMs(metrics.totalMs)}
             </div>
-            <div className="text-[10px] font-mono text-slate-500">
-              {tokens.total > 0 ? `${tokens.total.toLocaleString()} tok` : '—'}
+            <div className="text-[10px] text-[var(--fg-muted)]">
+              {tokens.total > 0 ? `${tokens.total.toLocaleString()} tok` : 'ready'}
             </div>
           </div>
 
-          <div className="rounded-lg bg-slate-950/80 border border-slate-800/90 p-2">
-            <div className="text-[10px] text-slate-400">Est. Cost</div>
-            <div className="text-xs font-bold font-mono text-emerald-300">
+          <div className="arena-well p-2">
+            <div className="text-[10px] font-semibold text-[var(--fg-muted)]">
+              Pocket Cost
+            </div>
+            <div className="text-xs font-extrabold text-[var(--brand)]">
               {tokens.total > 0 ? formatUsd(metrics.estimatedCostUsd) : '—'}
             </div>
-            <div className="text-[10px] font-mono text-slate-500 truncate">
-              {tokens.total > 0 ? `${formatUsd(costPer100k)}/100K` : 'per run'}
+            <div className="text-[10px] text-[var(--fg-muted)] truncate">
+              {runsPerDollar
+                ? `~${runsPerDollar >= 1000 ? `${Math.round(runsPerDollar / 1000)}K` : runsPerDollar} runs/$1`
+                : 'per run'}
             </div>
           </div>
 
-          <div className="rounded-lg bg-slate-950/80 border border-slate-800/90 p-2">
-            <div className="text-[10px] text-slate-400">Quality</div>
-            <div className="text-xs font-bold font-mono text-slate-100 flex items-center justify-center gap-1">
+          <div className="arena-well p-2">
+            <div className="text-[10px] font-semibold text-[var(--fg-muted)]">
+              Vibe Score
+            </div>
+            <div className="text-xs font-extrabold text-[var(--fg)]">
               {judgeScore ? (
-                <span className="text-amber-300">{judgeScore.overall.toFixed(1)}/10</span>
-              ) : status === 'schema_fail' ? (
-                <span className="text-rose-400">Fail</span>
+                <span className="text-amber-500">★ {judgeScore.overall.toFixed(1)}</span>
               ) : status === 'done' ? (
-                <span className="text-emerald-400">Pass</span>
+                <span className="text-emerald-500">✓ Ready</span>
+              ) : status === 'schema_fail' ? (
+                <span className="text-rose-500">✗ Retry</span>
               ) : (
                 '—'
               )}
             </div>
-            <div className="text-[10px] text-slate-500 truncate">
-              {outputContract === 'json_schema' && state.schemaCheck.checked
-                ? state.schemaCheck.valid
-                  ? '✓ Valid JSON'
-                  : '✗ Bad JSON'
-                : 'Auto-Eval'}
+            <div className="text-[10px] text-[var(--fg-muted)] truncate">
+              {judgeScore ? 'out of 10' : 'AI Judge'}
             </div>
           </div>
         </div>
       ) : (
-        /* === DEVELOPERS MODE DEEP TELEMETRY === */
+        /* === DEVELOPERS MODE PRECISION TELEMETRY === */
         <div className="px-3.5 py-2 space-y-2 text-[11px]">
-          {/* Timing Waterfall */}
-          <div className="rounded-lg bg-slate-950/90 border border-slate-800 p-2 space-y-1.5">
-            <div className="flex items-center justify-between font-mono">
-              <span className="text-slate-400">
+          <div className="arena-well p-2 space-y-1.5">
+            <div className="flex items-center justify-between font-mono text-[var(--fg-secondary)]">
+              <span>
                 Total:{' '}
                 <strong
                   className={
                     metrics.slaLatencyPassed === false
-                      ? 'text-amber-300'
-                      : 'text-slate-100'
+                      ? 'text-amber-500'
+                      : 'text-[var(--fg)]'
                   }
                 >
                   {formatDurationMs(metrics.totalMs)}
                 </strong>
               </span>
-              <span className="text-slate-400">
-                TTFT: <strong className="text-slate-200">{formatDurationMs(metrics.firstChunkMs)}</strong>
+              <span>
+                TTFT:{' '}
+                <strong className="text-[var(--fg)]">
+                  {formatDurationMs(metrics.firstChunkMs)}
+                </strong>
               </span>
-              <span className="text-indigo-300">
+              <span className="text-[var(--brand)] font-semibold">
                 {metrics.tokensPerSec ? `${metrics.tokensPerSec} tok/s` : '—'}
               </span>
             </div>
 
             {metrics.totalMs !== null && (
               <div className="space-y-1">
-                <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden flex">
+                <div className="h-1.5 w-full rounded-full bg-[var(--surface-3)] overflow-hidden flex">
                   {thinkPct > 0 && (
                     <div
-                      className="h-full bg-indigo-400"
+                      className="h-full bg-indigo-500"
                       style={{ width: `${thinkPct}%` }}
                       title={`Thinking: ${formatDurationMs(metrics.thinkDurationMs)}`}
                     />
@@ -323,10 +372,10 @@ export function ModelLaneCard({
                       width: `${100 - thinkPct}%`,
                       backgroundColor: config.accentHex,
                     }}
-                    title={`Answer Stream: ${formatDurationMs(metrics.streamDurationMs)}`}
+                    title={`Stream: ${formatDurationMs(metrics.streamDurationMs)}`}
                   />
                 </div>
-                <div className="flex justify-between text-[10px] font-mono text-slate-400">
+                <div className="flex justify-between text-[10px] font-mono text-[var(--fg-muted)]">
                   <span>Think: {formatDurationMs(metrics.thinkDurationMs)}</span>
                   <span>Stream: {formatDurationMs(metrics.streamDurationMs)}</span>
                 </div>
@@ -334,50 +383,48 @@ export function ModelLaneCard({
             )}
           </div>
 
-          {/* Ground-Truth Modality Token Pills */}
           <div className="flex flex-wrap gap-1 font-mono text-[10px]">
-            <span className="px-1.5 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-300">
+            <span className="px-1.5 py-0.5 rounded bg-[var(--surface-2)] border border-[var(--border)] text-[var(--fg-secondary)]">
               TXT:{tokens.textInput}
             </span>
             {tokens.imageInput > 0 && (
-              <span className="px-1.5 py-0.5 rounded bg-sky-950/60 border border-sky-800/60 text-sky-300">
+              <span className="px-1.5 py-0.5 rounded bg-sky-500/10 border border-sky-500/30 text-sky-600 dark:text-sky-300">
                 IMG:{tokens.imageInput}
               </span>
             )}
             {tokens.audioInput > 0 && (
-              <span className="px-1.5 py-0.5 rounded bg-purple-950/60 border border-purple-800/60 text-purple-300">
+              <span className="px-1.5 py-0.5 rounded bg-purple-500/10 border border-purple-500/30 text-purple-600 dark:text-purple-300">
                 AUD:{tokens.audioInput}
               </span>
             )}
-            <span className="px-1.5 py-0.5 rounded bg-indigo-950/60 border border-indigo-800/60 text-indigo-300">
+            <span className="px-1.5 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/30 text-indigo-600 dark:text-indigo-300">
               THK:{tokens.thinking}
             </span>
-            <span className="px-1.5 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/60 text-emerald-300">
+            <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-300">
               OUT:{tokens.output}
             </span>
             <span
               className={`ml-auto px-1.5 py-0.5 rounded border font-semibold ${
                 metrics.slaCostPassed === false
-                  ? 'bg-amber-950/60 border-amber-700 text-amber-300'
-                  : 'bg-slate-950 border-slate-800 text-emerald-300'
+                  ? 'bg-amber-500/15 border-amber-500/40 text-amber-600 dark:text-amber-300'
+                  : 'bg-[var(--surface-2)] border-[var(--border)] text-[var(--brand)]'
               }`}
             >
               {tokens.total > 0 ? formatUsd(metrics.estimatedCostUsd) : '$0.00'}
             </span>
           </div>
 
-          {/* Deterministic Schema + Judge Subscores */}
           {(state.schemaCheck.checked || judgeScore) && (
-            <div className="rounded-lg bg-slate-950/90 border border-slate-800 p-2 space-y-1">
+            <div className="arena-well p-2 space-y-1">
               {outputContract === 'json_schema' && state.schemaCheck.checked && (
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Schema Contract:</span>
+                  <span className="text-[var(--fg-muted)]">Schema Contract:</span>
                   {state.schemaCheck.valid ? (
-                    <span className="inline-flex items-center gap-1 text-emerald-400 font-mono font-semibold">
+                    <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-mono font-semibold">
                       <CheckCircle2 className="w-3 h-3" /> PASS
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-rose-400 font-mono font-semibold">
+                    <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 font-mono font-semibold">
                       <XCircle className="w-3 h-3" /> FAIL
                     </span>
                   )}
@@ -386,15 +433,15 @@ export function ModelLaneCard({
 
               {judgeScore && (
                 <div className="space-y-1 pt-0.5">
-                  <div className="flex items-center justify-between font-mono text-[10px] text-slate-300">
+                  <div className="flex items-center justify-between font-mono text-[10px] text-[var(--fg-secondary)]">
                     <span>Acc:{judgeScore.accuracy}/10</span>
                     <span>Comp:{judgeScore.completeness}/10</span>
                     <span>Fmt:{judgeScore.instructionFollowing}/10</span>
-                    <strong className="text-amber-300">
+                    <strong className="text-amber-600 dark:text-amber-300">
                       Σ {judgeScore.overall.toFixed(1)}
                     </strong>
                   </div>
-                  <p className="text-[10px] text-slate-400 leading-snug">
+                  <p className="text-[10px] text-[var(--fg-muted)] leading-snug">
                     {judgeScore.note}
                   </p>
                 </div>
@@ -404,17 +451,19 @@ export function ModelLaneCard({
         </div>
       )}
 
-      {/* Collapsible Reasoning Trace (for Gemini 4 lanes with thoughts) */}
+      {/* Collapsible Thought Process */}
       {state.thoughtText && (
         <div className="px-3.5 pb-1.5">
           <button
             type="button"
             onClick={() => setShowThoughts((v) => !v)}
-            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-indigo-950/40 hover:bg-indigo-950/60 border border-indigo-500/25 text-[11px] text-indigo-200 transition cursor-pointer"
+            className="w-full flex items-center justify-between px-2.5 py-1.5 arena-btn-radius bg-indigo-500/10 hover:bg-indigo-500/15 border border-indigo-500/25 text-[11px] text-indigo-700 dark:text-indigo-200 transition cursor-pointer"
           >
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <Brain className="w-3.5 h-3.5 text-indigo-400" />
-              Reasoning Trace ({tokens.thinking > 0 ? `${tokens.thinking} tok` : 'live'})
+            <span className="inline-flex items-center gap-1.5 font-semibold">
+              <Brain className="w-3.5 h-3.5 text-indigo-500" />
+              {personaMode === 'builders'
+                ? `Peek Inside ${config.name}'s Thinking`
+                : `Reasoning Trace (${tokens.thinking > 0 ? `${tokens.thinking} tok` : 'live'})`}
             </span>
             {showThoughts ? (
               <ChevronUp className="w-3.5 h-3.5" />
@@ -423,64 +472,94 @@ export function ModelLaneCard({
             )}
           </button>
           {showThoughts && (
-            <div className="mt-1.5 max-h-36 overflow-y-auto rounded-lg bg-slate-950 border border-indigo-900/50 p-2.5 text-[11px] font-mono text-indigo-100/85 whitespace-pre-wrap leading-relaxed">
+            <div className="mt-1.5 max-h-36 overflow-y-auto arena-well p-2.5 text-[11px] font-mono text-[var(--fg-secondary)] whitespace-pre-wrap leading-relaxed">
               {state.thoughtText}
             </div>
           )}
         </div>
       )}
 
-      {/* Streaming Output Body */}
-      <div className="px-3.5 pb-3 pt-1 flex-1 flex flex-col min-h-[190px]">
-        <div className="flex-1 rounded-xl bg-slate-950/95 border border-slate-800/90 p-3 overflow-y-auto max-h-[290px] text-xs font-mono text-slate-200 whitespace-pre-wrap break-words leading-relaxed">
-          {formattedOutput ? (
-            formattedOutput
-          ) : status === 'thinking' || status === 'streaming' ? (
-            <span className="inline-flex items-center gap-1.5 text-slate-500 animate-pulse">
-              <Zap className="w-3.5 h-3.5" />
-              Awaiting output stream...
-            </span>
-          ) : status === 'error' ? (
-            <span className="inline-flex items-center gap-1.5 text-rose-400">
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-              {state.errorMessage}
-            </span>
-          ) : (
-            <span className="text-slate-600">
-              Ready — pick a benchmark preset above or enter your own prompt, image, or voice clip.
-            </span>
-          )}
-        </div>
+      {/* Streaming Answer Box (or Dual Code + Live Rendered UI for Web UI mode) */}
+      <div className="px-3.5 pb-3.5 pt-1 flex-1 flex flex-col min-h-[205px]">
+        {outputContract === 'html_preview' && state.outputText ? (
+          <div className="flex-1">
+            <HtmlLivePreview
+              rawOutput={state.outputText}
+              modelName={config.name}
+              isStreaming={status === 'thinking' || status === 'streaming'}
+              onOpenFullscreen={() => onOpenHtmlFullscreen?.()}
+            />
+          </div>
+        ) : (
+          <div className="arena-well flex-1 p-3 overflow-y-auto max-h-[300px]">
+            {state.outputText ? (
+              <RichOutputView
+                text={state.outputText}
+                personaMode={personaMode}
+                outputContract={outputContract}
+              />
+            ) : status === 'thinking' || status === 'streaming' ? (
+              <span className="inline-flex items-center gap-1.5 text-xs text-[var(--fg-muted)] animate-pulse">
+                {personaMode === 'builders' ? (
+                  <>
+                    <Sparkles className="w-3.5 h-3.5 text-[var(--brand)]" />
+                    {config.name} is cooking up your answer...
+                  </>
+                ) : (
+                  <>
+                    <Zap className="w-3.5 h-3.5" />
+                    Awaiting output stream...
+                  </>
+                )}
+              </span>
+            ) : status === 'error' ? (
+              <span className="inline-flex items-center gap-1.5 text-xs text-rose-500">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                {state.errorMessage}
+              </span>
+            ) : (
+              <span className="text-xs text-[var(--fg-muted)]">
+                {personaMode === 'builders'
+                  ? `Tap an everyday task above (or snap a photo / speak a voice note) and watch ${config.name} go!`
+                  : 'Ready — select a benchmark preset or enter custom multimodal payload.'}
+              </span>
+            )}
+          </div>
+        )}
 
-        {/* Card Footer Actions */}
+        {/* Footer Actions */}
         <div className="pt-2.5 flex items-center justify-between gap-2 text-[11px]">
           <button
             type="button"
             disabled={!state.outputText}
             onClick={onToggleUserPick}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 arena-btn-radius border font-medium transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
               isUserPick
-                ? 'bg-fuchsia-500/20 border-fuchsia-400/50 text-fuchsia-200'
-                : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                ? 'bg-fuchsia-500/15 border-fuchsia-500/50 text-fuchsia-700 dark:text-fuchsia-200'
+                : 'bg-[var(--surface-2)] border-[var(--border)] text-[var(--fg-secondary)] hover:bg-[var(--surface-3)]'
             }`}
           >
             <ThumbsUp className="w-3 h-3" />
-            {isUserPick ? 'Picked' : 'Vote Best'}
+            {isUserPick
+              ? '★ My Favorite'
+              : personaMode === 'builders'
+              ? 'Love This One'
+              : 'Vote Best'}
           </button>
 
           <button
             type="button"
             disabled={!state.outputText}
             onClick={async () => {
-              await navigator.clipboard.writeText(formattedOutput);
+              await navigator.clipboard.writeText(copyPayload);
               setCopied(true);
               setTimeout(() => setCopied(false), 1600);
             }}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-400 hover:text-slate-200 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 arena-btn-radius bg-[var(--surface-2)] border border-[var(--border)] text-[var(--fg-secondary)] hover:bg-[var(--surface-3)] font-medium transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {copied ? (
               <>
-                <Check className="w-3 h-3 text-emerald-400" />
+                <Check className="w-3 h-3 text-emerald-500" />
                 Copied
               </>
             ) : (

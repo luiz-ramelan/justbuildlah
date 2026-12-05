@@ -36,7 +36,7 @@ export function VerdictPanel({
   hasImage,
   hasAudio,
 }: VerdictPanelProps) {
-  const [monthlyRunsIdx, setMonthlyRunsIdx] = useState(2); // Default 100,000 runs/mo
+  const [monthlyRunsIdx, setMonthlyRunsIdx] = useState(2);
   const [showCodeModal, setShowCodeModal] = useState(false);
   const [selectedCodeLane, setSelectedCodeLane] = useState<LaneKey | null>(null);
   const [copied, setCopied] = useState(false);
@@ -48,7 +48,6 @@ export function VerdictPanel({
 
   const monthlyRuns = VOLUME_STEPS[monthlyRunsIdx];
 
-  // Fallback winner while structured judge finishes (~2-3s)
   const fallbackBestLane: LaneKey = (() => {
     const validLanes = completedLanes.filter(
       (k) => lanes[k].status === 'done' && lanes[k].schemaCheck.valid
@@ -82,48 +81,51 @@ export function VerdictPanel({
   );
 
   return (
-    <section className="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-slate-900/95 via-slate-900/90 to-emerald-950/30 p-5 space-y-5 shadow-xl">
-      {/* Top Recommendation Row */}
+    <section className="arena-card p-5 space-y-5 !border-emerald-500/40">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
               <Award className="w-3.5 h-3.5" />
-              Pareto Right-Sizing Verdict
+              {personaMode === 'builders'
+                ? 'Winner Recommendation'
+                : 'Pareto Right-Sizing Verdict'}
             </span>
             {judging && (
-              <span className="inline-flex items-center gap-1.5 text-xs text-indigo-300 animate-pulse">
+              <span className="inline-flex items-center gap-1.5 text-xs text-[var(--brand)] font-medium animate-pulse">
                 <Sparkles className="w-3.5 h-3.5" />
-                Running Structured Gemini Judge rubric...
+                {personaMode === 'builders'
+                  ? 'AI Judge is comparing all 4 answers...'
+                  : 'Running Structured Gemini Judge rubric...'}
               </span>
             )}
-            {verdict && (
-              <span className="text-[11px] font-mono text-slate-400">
-                Evaluated by {verdict.judgeModelId} in {formatDurationMs(verdict.judgeDurationMs)}
+            {verdict && personaMode === 'developers' && (
+              <span className="text-[11px] font-mono text-[var(--fg-muted)]">
+                Judged by {verdict.judgeModelId} in {formatDurationMs(verdict.judgeDurationMs)}
               </span>
             )}
           </div>
 
-          <h3 className="text-lg sm:text-xl font-bold text-white">
+          <h3 className="text-lg sm:text-xl font-extrabold text-[var(--fg)]">
             {verdict?.recommendationHeadline ||
-              `Ship ${recConfig.displayName} (${recConfig.mascotName}) for optimal speed-to-cost balance`}
+              `Go with ${recConfig.name} (${recConfig.displayName}) for the best speed & cost sweet spot`}
           </h3>
-          <p className="text-xs sm:text-sm text-slate-300 max-w-3xl leading-relaxed">
+          <p className="text-xs sm:text-sm text-[var(--fg-secondary)] max-w-3xl leading-relaxed">
             {verdict?.recommendationDetail ||
               `${recConfig.displayName} finished in ${formatDurationMs(
                 recState.metrics.totalMs
-              )} at ${formatUsd(recState.metrics.estimatedCostUsd)}/run.`}
+              )} at ${formatUsd(recState.metrics.estimatedCostUsd)} per run.`}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           {monthlySavings > 0.01 && recommendedLane !== 'carbon' && (
-            <div className="rounded-xl bg-emerald-500/15 border border-emerald-500/30 px-3.5 py-2 text-right">
-              <div className="text-[11px] text-emerald-300 flex items-center justify-end gap-1">
+            <div className="arena-well px-3.5 py-2 text-right !border-emerald-500/35">
+              <div className="text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold flex items-center justify-end gap-1">
                 <TrendingDown className="w-3.5 h-3.5" />
-                Savings vs Carbon @ {(monthlyRuns / 1000).toLocaleString()}K/mo
+                Saved vs Carbon @ {(monthlyRuns / 1000).toLocaleString()}K/mo
               </div>
-              <div className="text-base font-bold font-mono text-emerald-200">
+              <div className="text-base font-extrabold font-mono text-emerald-600 dark:text-emerald-300">
                 {formatUsd(monthlySavings)}/mo
               </div>
             </div>
@@ -135,25 +137,31 @@ export function VerdictPanel({
               setSelectedCodeLane(recommendedLane);
               setShowCodeModal((v) => !v);
             }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs sm:text-sm transition shadow-lg shadow-emerald-500/20 cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 arena-btn-radius bg-[var(--brand)] text-[var(--brand-fg)] font-bold text-xs sm:text-sm hover:opacity-95 transition shadow cursor-pointer"
           >
             <Code2 className="w-4 h-4" />
-            {showCodeModal ? 'Hide Production SDK Code' : 'Export @google/genai Code'}
+            {showCodeModal
+              ? 'Hide App Code'
+              : personaMode === 'builders'
+              ? 'Grab Starter Code'
+              : 'Export @google/genai Code'}
           </button>
         </div>
       </div>
 
-      {/* Monthly Scale Cost Simulator */}
-      <div className="pt-3 border-t border-slate-800/80 space-y-3">
+      {/* Scale Cost Simulator */}
+      <div className="pt-3 border-t border-[var(--border)] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-          <span className="font-semibold text-slate-200">
-            Production Scale Cost Projection:{' '}
-            <span className="text-emerald-300 font-mono">
-              {monthlyRuns.toLocaleString()} requests / month
+          <span className="font-bold text-[var(--fg)]">
+            {personaMode === 'builders'
+              ? 'If your app grows to: '
+              : 'Production Scale Cost Projection: '}
+            <span className="text-[var(--brand)] font-mono">
+              {monthlyRuns.toLocaleString()} runs / month
             </span>
           </span>
           <div className="flex items-center gap-2 w-full sm:w-64">
-            <span className="text-[11px] text-slate-400 font-mono">1K</span>
+            <span className="text-[11px] text-[var(--fg-muted)] font-mono">1K</span>
             <input
               type="range"
               min={0}
@@ -161,9 +169,9 @@ export function VerdictPanel({
               step={1}
               value={monthlyRunsIdx}
               onChange={(e) => setMonthlyRunsIdx(Number(e.target.value))}
-              className="flex-1 accent-emerald-400"
+              className="flex-1 accent-emerald-500"
             />
-            <span className="text-[11px] text-slate-400 font-mono">1M</span>
+            <span className="text-[11px] text-[var(--fg-muted)] font-mono">1M</span>
           </div>
         </div>
 
@@ -182,30 +190,30 @@ export function VerdictPanel({
             return (
               <div
                 key={k}
-                className={`rounded-xl p-3 border transition ${
-                  isBest
-                    ? 'border-emerald-400/60 bg-emerald-950/30'
-                    : 'border-slate-800 bg-slate-950/70'
+                className={`arena-well p-3 transition ${
+                  isBest ? '!border-emerald-500 ring-1 ring-emerald-500/30' : ''
                 }`}
               >
-                <div className="flex items-center justify-between text-xs mb-1">
-                  <span className="font-semibold text-slate-200 truncate">
-                    {cfg.elementName}
+                <div className="flex items-center justify-between text-xs mb-1.5">
+                  <span className="font-bold text-[var(--fg)] truncate">
+                    {cfg.name}
                   </span>
-                  <span className="font-mono font-bold text-slate-100">
+                  <span className="font-mono font-extrabold text-[var(--fg)]">
                     {formatUsd(monthly)}/mo
                   </span>
                 </div>
-                <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden mb-1.5">
+                <div className="w-full h-2 rounded-full bg-[var(--surface-3)] overflow-hidden mb-1.5">
                   <div
                     className="h-full rounded-full transition-all duration-500"
                     style={{ width: `${barPct}%`, backgroundColor: cfg.accentHex }}
                   />
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
+                <div className="flex items-center justify-between text-[11px] text-[var(--fg-muted)] font-mono">
                   <span>{formatDurationMs(st.metrics.totalMs)}</span>
                   {judgeScore !== undefined && (
-                    <span className="text-slate-300">Judge: {judgeScore.toFixed(1)}/10</span>
+                    <span className="text-[var(--fg-secondary)] font-semibold">
+                      ★ {judgeScore.toFixed(1)}/10
+                    </span>
                   )}
                 </div>
               </div>
@@ -214,21 +222,21 @@ export function VerdictPanel({
         </div>
       </div>
 
-      {/* Export SDK Snippet Drawer */}
+      {/* Export SDK Snippet */}
       {showCodeModal && (
-        <div className="rounded-xl border border-slate-700 bg-slate-950 p-4 space-y-3">
+        <div className="arena-well p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="text-slate-400 mr-1">Target Model:</span>
+              <span className="text-[var(--fg-muted)] mr-1">Model:</span>
               {LANE_ORDER.map((k) => (
                 <button
                   key={k}
                   type="button"
                   onClick={() => setSelectedCodeLane(k)}
-                  className={`px-2.5 py-1 rounded-md font-mono transition cursor-pointer ${
+                  className={`px-2.5 py-1 rounded font-mono transition cursor-pointer ${
                     activeExportLane === k
-                      ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/40'
-                      : 'bg-slate-900 text-slate-400 hover:text-slate-200'
+                      ? 'bg-[var(--brand)] text-[var(--brand-fg)] font-semibold'
+                      : 'bg-[var(--surface)] text-[var(--fg-muted)] border border-[var(--border)] hover:text-[var(--fg)]'
                   }`}
                 >
                   {MODEL_LANES[k].defaultModelId}
@@ -243,11 +251,11 @@ export function VerdictPanel({
                 setCopied(true);
                 setTimeout(() => setCopied(false), 2000);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 arena-btn-radius bg-[var(--surface)] border border-[var(--border)] text-[var(--fg)] text-xs font-semibold cursor-pointer"
             >
               {copied ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  <Check className="w-3.5 h-3.5 text-emerald-500" />
                   Copied!
                 </>
               ) : (
@@ -259,13 +267,7 @@ export function VerdictPanel({
             </button>
           </div>
 
-          {personaMode === 'builders' && (
-            <p className="text-xs text-slate-400">
-              Hand this ready-to-run <code className="text-slate-200">@google/genai</code> snippet directly to your engineering team or drop it into your Cloud Run backend.
-            </p>
-          )}
-
-          <pre className="overflow-x-auto text-xs font-mono text-emerald-100/95 bg-slate-900/90 p-3.5 rounded-lg border border-slate-800 leading-relaxed">
+          <pre className="overflow-x-auto text-xs font-mono bg-[#0b1020] text-emerald-100 p-3.5 rounded-lg border border-slate-800 leading-relaxed">
             <code>{sdkCode}</code>
           </pre>
         </div>

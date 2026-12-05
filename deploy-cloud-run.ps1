@@ -44,7 +44,7 @@ $TempEnvYaml = Join-Path $env:TEMP ("cr-env-" + [guid]::NewGuid().ToString() + "
 try {
     @(
         "GEMINI_API_KEY: `"$ApiKey`"",
-        "GEMINI_MODEL_HELIUM: `"gemini-3.5-flash-lite`"",
+        "GEMINI_MODEL_FLASH: `"gemini-3.5-flash-lite`"",
         "GEMINI_MODEL_HYDROGEN: `"gemini-4-hydrogen`"",
         "GEMINI_MODEL_NEON: `"gemini-4-neon`"",
         "GEMINI_MODEL_CARBON: `"gemini-4-carbon`"",
