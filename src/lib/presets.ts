@@ -17,6 +17,7 @@ export interface ArenaPreset {
   prompt: string;
   systemInstruction: string;
   outputContract: OutputContractMode;
+  recommendedMaxOutputTokens?: number;
   jsonSchema: Record<string, unknown>;
   expectedTrapNote: string;
   remixChips?: RemixChip[];
@@ -146,6 +147,30 @@ export const BUILDER_PRESETS: ArenaPreset[] = [
       { label: '🏆 Add Trip Superlatives', appendPrompt: 'Give each friend a lighthearted trip award based on what they paid for!' },
     ],
   },
+  {
+    id: 'bakery-web-ui-builder',
+    persona: 'builders',
+    emoji: '🥐',
+    badge: 'Live Web UI',
+    title: 'Artisanal Bakery Website',
+    subtitle: 'See the code AND live animated bakery page rendered side-by-side',
+    modalityHint: 'text',
+    prompt:
+      'Build a warm, modern, artisanal landing page for my bakery business with smooth UI animations.',
+    systemInstruction:
+      'You are an award-winning web designer. Output ONLY a complete, self-contained single-file HTML5 document (<!DOCTYPE html> ... </html>) with inline <style> and vanilla <script>. Use a warm artisanal palette (cream, toasted crust, terracotta, espresso), crisp inline SVG croissant/sourdough illustrations (no broken external image URLs or external CDN scripts), smooth CSS animations and hover micro-interactions, a featured pastry menu grid, and an interactive order basket counter. CRITICAL: Ensure every element and section is visible immediately on load (NEVER leave elements stuck at opacity: 0 waiting for IntersectionObserver scroll events). Keep code clean and complete through </html>.',
+    outputContract: 'html_preview',
+    recommendedMaxOutputTokens: 24576,
+    jsonSchema: {},
+    expectedTrapNote:
+      'Outputs 1) complete HTML/CSS/JS code + 2) live interactive preview scaled from a 1200px desktop viewport (click Fullscreen to test hover animations & basket clicks!).',
+    remixChips: [
+      { label: '🛒 Interactive Pastry Basket', appendPrompt: 'Include a working Add-to-Basket button on each pastry with a live cart drawer and total price!' },
+      { label: '☕ Espresso & Matcha Bar', appendPrompt: 'Add a warm specialty coffee & matcha pairing section.' },
+      { label: '🕒 Daily Bake Schedule', appendPrompt: 'Add a live-style "Fresh Out of the Oven" hourly bake schedule timeline.' },
+      { label: '🌅 Golden Hour Palette', appendPrompt: 'Use a rich golden-hour terracotta, honey, and warm linen aesthetic.' },
+    ],
+  },
 ];
 
 export const DEVELOPER_PRESETS: ArenaPreset[] = [
@@ -271,6 +296,24 @@ export const DEVELOPER_PRESETS: ArenaPreset[] = [
     },
     expectedTrapNote:
       'Ground truth: Warm = 1.5s + (400/80)s = 6.5s (80 streams on 2 instances). Remaining 40 streams hit cold start: 1.8s + 6.5s = 8.3s > 8.0s SLA (FAILS!). Needs min-instances=3; 5-min cost = 3 * 2 vCPU * 300s * $0.000024 = $0.0432.',
+  },
+  {
+    id: 'bakery-web-ui-dev',
+    persona: 'developers',
+    emoji: '🥐',
+    badge: 'Code + Live UI',
+    title: 'Artisanal Bakery Web UI',
+    subtitle: 'Single-file HTML/CSS/JS generation, animation polish & sandboxed live render',
+    modalityHint: 'text',
+    prompt:
+      'Build a warm, modern, artisanal landing page for my bakery business with smooth UI animations.',
+    systemInstruction:
+      'Output ONLY a complete, self-contained single-file HTML5 document (<!DOCTYPE html> ... </html>) with inline <style> and vanilla <script>. Do not use external CDN dependencies or external image URLs that may fail offline—craft rich CSS gradients, editorial typography, custom inline SVG bakery artwork, smooth CSS transitions/keyframe animations, a filterable pastry menu, and a working interactive basket/cart. CRITICAL: Ensure every element is visible immediately on load (NEVER leave sections stuck at opacity: 0 waiting for IntersectionObserver scroll triggers). Keep the single-file code crisp (~220-280 lines) and end cleanly with </html>.',
+    outputContract: 'html_preview',
+    recommendedMaxOutputTokens: 24576,
+    jsonSchema: {},
+    expectedTrapNote:
+      'Benchmark guards active: maxOutputTokens=24576 (prevents thinking truncation), sandbox="allow-scripts" with in-memory localStorage shim, 1200px virtual viewport scaling + fullscreen modal.',
   },
 ];
 

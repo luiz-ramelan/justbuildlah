@@ -4,7 +4,7 @@ export type ThemeMode = 'dark' | 'light';
 
 export type ThinkingLevel = 'LOW' | 'MEDIUM' | 'HIGH';
 
-export type OutputContractMode = 'freeform' | 'json_schema';
+export type OutputContractMode = 'freeform' | 'json_schema' | 'html_preview';
 
 export type LaneKey = 'flash' | 'hydrogen' | 'neon' | 'carbon';
 

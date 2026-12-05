@@ -12,6 +12,7 @@ import {
 } from '@/types/arena';
 import { ElementMascot } from './ElementMascot';
 import { RichOutputView } from './RichOutputView';
+import { HtmlLivePreview } from './HtmlLivePreview';
 import { formatDurationMs, formatUsd } from '@/lib/pricing';
 import {
   AlertTriangle,
@@ -34,6 +35,7 @@ interface ModelLaneCardProps {
   outputContract: OutputContractMode;
   judgeScore?: JudgeLaneScore;
   onToggleUserPick: () => void;
+  onOpenHtmlFullscreen?: () => void;
 }
 
 const MASCOT_QUIPS: Record<LaneKey, string[]> = {
@@ -93,6 +95,7 @@ export function ModelLaneCard({
   outputContract,
   judgeScore,
   onToggleUserPick,
+  onOpenHtmlFullscreen,
 }: ModelLaneCardProps) {
   const [showThoughts, setShowThoughts] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -476,42 +479,53 @@ export function ModelLaneCard({
         </div>
       )}
 
-      {/* Streaming Answer Box */}
+      {/* Streaming Answer Box (or Dual Code + Live Rendered UI for Web UI mode) */}
       <div className="px-3.5 pb-3.5 pt-1 flex-1 flex flex-col min-h-[205px]">
-        <div className="arena-well flex-1 p-3 overflow-y-auto max-h-[300px]">
-          {state.outputText ? (
-            <RichOutputView
-              text={state.outputText}
-              personaMode={personaMode}
-              outputContract={outputContract}
+        {outputContract === 'html_preview' && state.outputText ? (
+          <div className="flex-1">
+            <HtmlLivePreview
+              rawOutput={state.outputText}
+              modelName={config.name}
+              isStreaming={status === 'thinking' || status === 'streaming'}
+              onOpenFullscreen={() => onOpenHtmlFullscreen?.()}
             />
-          ) : status === 'thinking' || status === 'streaming' ? (
-            <span className="inline-flex items-center gap-1.5 text-xs text-[var(--fg-muted)] animate-pulse">
-              {personaMode === 'builders' ? (
-                <>
-                  <Sparkles className="w-3.5 h-3.5 text-[var(--brand)]" />
-                  {config.name} is cooking up your answer...
-                </>
-              ) : (
-                <>
-                  <Zap className="w-3.5 h-3.5" />
-                  Awaiting output stream...
-                </>
-              )}
-            </span>
-          ) : status === 'error' ? (
-            <span className="inline-flex items-center gap-1.5 text-xs text-rose-500">
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-              {state.errorMessage}
-            </span>
-          ) : (
-            <span className="text-xs text-[var(--fg-muted)]">
-              {personaMode === 'builders'
-                ? `Tap an everyday task above (or snap a photo / speak a voice note) and watch ${config.name} go!`
-                : 'Ready — select a benchmark preset or enter custom multimodal payload.'}
-            </span>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="arena-well flex-1 p-3 overflow-y-auto max-h-[300px]">
+            {state.outputText ? (
+              <RichOutputView
+                text={state.outputText}
+                personaMode={personaMode}
+                outputContract={outputContract}
+              />
+            ) : status === 'thinking' || status === 'streaming' ? (
+              <span className="inline-flex items-center gap-1.5 text-xs text-[var(--fg-muted)] animate-pulse">
+                {personaMode === 'builders' ? (
+                  <>
+                    <Sparkles className="w-3.5 h-3.5 text-[var(--brand)]" />
+                    {config.name} is cooking up your answer...
+                  </>
+                ) : (
+                  <>
+                    <Zap className="w-3.5 h-3.5" />
+                    Awaiting output stream...
+                  </>
+                )}
+              </span>
+            ) : status === 'error' ? (
+              <span className="inline-flex items-center gap-1.5 text-xs text-rose-500">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                {state.errorMessage}
+              </span>
+            ) : (
+              <span className="text-xs text-[var(--fg-muted)]">
+                {personaMode === 'builders'
+                  ? `Tap an everyday task above (or snap a photo / speak a voice note) and watch ${config.name} go!`
+                  : 'Ready — select a benchmark preset or enter custom multimodal payload.'}
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Footer Actions */}
         <div className="pt-2.5 flex items-center justify-between gap-2 text-[11px]">

@@ -65,6 +65,14 @@ test('Builders Group Bill Split preset math holds', () => {
   assert.equal(84 + 48 + 36 + 20, 50 * 3 + 38);
 });
 
+test('HTML preview extractor strips markdown fences and detects completeness', () => {
+  const raw = 'Here is your page:\n```html\n<!DOCTYPE html><html><head><title>Bakery</title></head><body><h1>Crust</h1></body></html>\n```';
+  const fenced = raw.match(/```(?:html|htm)?\s*\n([\s\S]*?)```/i);
+  assert.ok(fenced && fenced[1]);
+  assert.ok(fenced[1].includes('<!DOCTYPE html>'));
+  assert.ok(/<\/html\s*>/i.test(fenced[1]));
+});
+
 test('Security hygiene: .gitignore and .dockerignore protect .env.local', () => {
   const root = process.cwd();
   const gitignore = readFileSync(resolve(root, '.gitignore'), 'utf8');

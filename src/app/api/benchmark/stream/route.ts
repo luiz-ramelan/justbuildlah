@@ -78,10 +78,17 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
   }
 
+  // Enforce >= 16384 output tokens for full-page HTML Web UI generation
+  // so thinking models never truncate mid-<style> or mid-</html>.
+  const effectiveMaxOutputTokens =
+    params.outputContract === 'html_preview'
+      ? Math.max(params.maxOutputTokens || 0, 24576)
+      : params.maxOutputTokens;
+
   const config: Record<string, unknown> = {
     temperature: params.temperature,
     topP: params.topP,
-    maxOutputTokens: params.maxOutputTokens,
+    maxOutputTokens: effectiveMaxOutputTokens,
   };
 
   if (params.systemInstruction?.trim()) {

@@ -199,6 +199,8 @@ export function DeveloperParamsDrawer({
               <option value={4096}>4,096</option>
               <option value={8192}>8,192</option>
               <option value={16384}>16,384</option>
+              <option value={24576}>24,576 (Web UI)</option>
+              <option value={32768}>32,768 (Max)</option>
             </select>
             <p className="text-[11px] text-[var(--fg-muted)]">Includes thinking budget</p>
           </div>
