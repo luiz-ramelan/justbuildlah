@@ -1,0 +1,10 @@
+# Never bake local secrets or dev artifacts into Cloud Run Docker images
+.git
+.gitignore
+.env
+.env.*
+node_modules
+.next
+out
+*.log
+README.md
