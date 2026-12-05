@@ -42,14 +42,15 @@ Write-Host "Deploying $ServiceName to Cloud Run (Project: $ProjectId, Region: $R
 # Write temporary env-vars YAML file for gcloud so the key is never echoed in process args, then delete immediately
 $TempEnvYaml = Join-Path $env:TEMP ("cr-env-" + [guid]::NewGuid().ToString() + ".yaml")
 try {
-    @(
+    $yamlLines = @(
         "GEMINI_API_KEY: `"$ApiKey`"",
         "GEMINI_MODEL_FLASH: `"gemini-3.5-flash-lite`"",
         "GEMINI_MODEL_HYDROGEN: `"gemini-4-hydrogen`"",
         "GEMINI_MODEL_NEON: `"gemini-4-neon`"",
         "GEMINI_MODEL_CARBON: `"gemini-4-carbon`"",
         "GEMINI_JUDGE_MODEL: `"gemini-4-hydrogen`""
-    ) | Set-Content -Path $TempEnvYaml -Encoding UTF8
+    )
+    [System.IO.File]::WriteAllLines($TempEnvYaml, $yamlLines, (New-Object System.Text.UTF8Encoding($false)))
 
     gcloud run deploy $ServiceName `
         --source $PSScriptRoot `
@@ -62,6 +63,7 @@ try {
         --timeout 120 `
         --memory 1Gi `
         --cpu 2 `
+        --quiet `
         --env-vars-file $TempEnvYaml
 } finally {
     if (Test-Path $TempEnvYaml) {
